@@ -10,7 +10,9 @@
     1. checks the draft has both feeds, for this version;
     2. publishes the draft;
     3. checks both zips download;
-    4. copies the feeds into the website repository and pushes them.
+    4. copies the feeds into the website repository and pushes them;
+    5. removes the feeds from the release, so its page lists only the
+       downloads. The website's history keeps every feed.
 
     Copies are offered the update only after step 4. Needs gh, signed in, and
     git with permission to push to the website repository.
@@ -34,6 +36,10 @@ $release = gh release view $tag --json isDraft,assets,url | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0) { throw "There's no release for $tag." }
 $names = $release.assets | ForEach-Object { $_.name }
 $missing = $feeds | Where-Object { $names -notcontains $_ }
+if (-not $release.isDraft -and $missing.Count -eq $feeds.Count) {
+    Write-Host "$tag is already live: it's published, and its feeds have moved to $Site."
+    exit 0
+}
 if ($missing) { throw "The $tag release has no update feeds ($($missing -join ', ')). Was the BENCHBOOK_UPDATE_PRIVATE_KEY secret set when it was built?" }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("BenchBook Go Live " + [guid]::NewGuid().ToString("N"))
@@ -85,6 +91,13 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "The feeds couldn't be pushed to $Site." }
         Write-Host "The feeds are on $Site. Copies of BenchBook are offered $Version once GitHub Pages updates, usually within a few minutes."
     }
+
+    # The website now has the same bytes, so the release doesn't need them.
+    foreach ($feed in $feeds) {
+        gh release delete-asset $tag $feed --yes | Out-Null
+        if ($LASTEXITCODE -ne 0) { Write-Warning "$feed couldn't be removed from the $tag release. It's harmless; delete it on GitHub if you like." }
+    }
+    Write-Host "Removed the feeds from the $tag release."
 }
 finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

@@ -241,7 +241,9 @@ Windows, and its `SparkleUpdater` keeps settings in the registry.
   attaches them to the draft. Without the secret, it warns and makes no feeds.
   `build\GoLive.ps1 -Version x.y.z` publishes the draft, checks the zips
   download, and pushes the feeds to the website. That's when copies are
-  offered the update. The user runs it.
+  offered the update. Then it removes the feeds from the release, so a
+  published release lists only the zips and `SHA256SUMS.txt`. Run again on a
+  live release, it says so and stops. The user runs it.
 
 ## Working rules
 
