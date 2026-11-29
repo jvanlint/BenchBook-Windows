@@ -178,8 +178,15 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   hashed as it's copied (the Mac writes it first; readers don't mind). Shared
   ZIP checks are in `Backup\ZipChecks.cs`. Restoring a project file as a
   backup is refused. Not tried yet with a file made on a Mac.
-- **Done, not live yet:** update checks (`Core\Updates`, `Services\AppUpdates.cs`).
-  See "Updates" under Releasing. The key was made on 2026-11-26.
+- **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
+  since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
+  on 2026-11-26.
+- **Windows only, not in the spec yet:** Move to References (#1,
+  `BuildPhotoService.MoveToReferences`). A build photo becomes an image
+  reference in the same project, in one save. It keeps its file, tags and box
+  notes; the caption becomes the title and the rest of the notes the note; the
+  date taken becomes the date captured. The stage is dropped. A photo whose
+  file the references already have stays put. There's no move the other way.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

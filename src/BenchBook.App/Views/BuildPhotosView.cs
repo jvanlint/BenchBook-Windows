@@ -37,21 +37,29 @@ internal sealed partial class BuildPhotosView : UserControl
     private readonly Project _project;
     /// <summary>Called when the project photo changes, so the header can show it.</summary>
     private readonly Action _projectPhotoChanged;
+    /// <summary>Switches the project to its References tab.</summary>
+    private readonly Action _showReferences;
     private readonly GridView _gallery;
     private readonly CollectionViewSource _source = new() { IsSourceGrouped = true };
     private readonly Canvas _marqueeLayer = new() { IsHitTestVisible = false };
     private readonly Rectangle _marqueeBox = new() { Visibility = Visibility.Collapsed, StrokeThickness = 1, RadiusX = 2, RadiusY = 2 };
     private readonly StackPanel _empty = new() { MaxWidth = 520, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, Spacing = 10, Visibility = Visibility.Collapsed };
+    private readonly InfoBar _notice = new()
+    {
+        VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12),
+        Severity = InfoBarSeverity.Informational, IsClosable = true, MaxWidth = 640,
+    };
     private readonly ProgressBar _busy = new() { IsIndeterminate = true, VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed };
 
     private List<BuildPhotoEntry> _ordered = [];
     private string? _projectPhotoId;
 
-    public BuildPhotosView(AppServices services, Project project, Action projectPhotoChanged)
+    public BuildPhotosView(AppServices services, Project project, Action projectPhotoChanged, Action showReferences)
     {
         _services = services;
         _project = project;
         _projectPhotoChanged = projectPhotoChanged;
+        _showReferences = showReferences;
         _projectPhotoId = project.ProjectPhotoId;
 
         _gallery = new GridView
@@ -93,7 +101,11 @@ internal sealed partial class BuildPhotosView : UserControl
         root.Children.Add(_gallery);
         root.Children.Add(_marqueeLayer);
         root.Children.Add(_empty);
+        root.Children.Add(_notice);
         root.Children.Add(_busy);
+        var show = new Button { Content = "Show References" };
+        show.Click += (_, _) => { _notice.IsOpen = false; _showReferences(); };
+        _notice.ActionButton = show;
         Content = root;
 
         AllowDrop = true;
@@ -664,6 +676,7 @@ internal sealed partial class BuildPhotosView : UserControl
         menu.Items.Add(TagsMenu([entry]));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, "Export…", () => ExportAsync([entry]));
+        Add(menu, "Move to References", () => MoveToReferencesAsync([entry]));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, "Delete…", () => DeleteAsync([entry]), Symbol.Delete);
         return menu;
@@ -681,6 +694,7 @@ internal sealed partial class BuildPhotosView : UserControl
         menu.Items.Add(TagsMenu(targets));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, $"Export {targets.Count:N0} Photos…", () => ExportAsync(targets));
+        Add(menu, $"Move {targets.Count:N0} Photos to References", () => MoveToReferencesAsync(targets));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, $"Delete {targets.Count:N0} Photos…", () => DeleteAsync(targets), Symbol.Delete);
         return menu;
@@ -787,6 +801,23 @@ internal sealed partial class BuildPhotosView : UserControl
         var wasProjectPhoto = targets.Any(t => Ids.Comparer.Equals(t.Photo.Id, _projectPhotoId));
         await Perform("Something Went Wrong", s => BuildPhotoService.Delete(s, _services.Location, targets.Select(t => t.Photo.Id).ToList()));
         if (wasProjectPhoto) _projectPhotoChanged();
+    }
+
+    /// <summary>
+    /// Makes the photos image references in this project, with their notes, tags
+    /// and box notes, then says what happened.
+    /// </summary>
+    private async Task MoveToReferencesAsync(List<BuildPhotoEntry> targets)
+    {
+        if (targets.Count == 0) return;
+        var wasProjectPhoto = targets.Any(t => Ids.Comparer.Equals(t.Photo.Id, _projectPhotoId));
+        BuildPhotoMoveResult? result = null;
+        await Perform("Couldn't Move", s => result = BuildPhotoService.MoveToReferences(s, targets.Select(t => t.Photo.Id).ToList()));
+        if (result is null) return;
+        if (wasProjectPhoto) _projectPhotoChanged();
+        _notice.Message = result.Notice();
+        _notice.ActionButton.Visibility = result.Moved.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _notice.IsOpen = true;
     }
 
     /// <summary>

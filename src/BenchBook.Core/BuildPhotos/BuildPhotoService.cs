@@ -83,6 +83,26 @@ public static class BuildPhotoText
     }
 }
 
+/// <param name="Moved">The photos that are now references.</param>
+/// <param name="Duplicates">Photos whose file the project's references already have. They're left as they were.</param>
+public sealed record BuildPhotoMoveResult(IReadOnlyList<BuildPhotoEntry> Moved, IReadOnlyList<BuildPhotoEntry> Duplicates)
+{
+    /// <summary>The notice afterwards, e.g. "Moved 3 photos to References."</summary>
+    public string Notice()
+    {
+        var lines = new List<string>();
+        if (Moved.Count == 1) lines.Add($"Moved {Name(Moved[0])} to References.");
+        else if (Moved.Count > 1) lines.Add($"Moved {Moved.Count:N0} photos to References.");
+        if (Duplicates.Count == 1) lines.Add($"References already has {Name(Duplicates[0])}, so it was left in Build Photos.");
+        else if (Duplicates.Count > 1) lines.Add($"References already has {Duplicates.Count:N0} of these photos, so they were left in Build Photos.");
+        return string.Join(" ", lines);
+    }
+
+    /// <summary>The caption or file name in quotes, else "the photo".</summary>
+    private static string Name(BuildPhotoEntry entry) =>
+        (BuildPhotoText.Caption(entry.Photo) ?? entry.Asset?.OriginalFilename) is { } name ? $"“{name}”" : "the photo";
+}
+
 /// <summary>Every completed photo, or the work in progress from one day.</summary>
 /// <param name="Id">"completed", or the day as "2026-11-19".</param>
 /// <param name="Title">"Completed", or e.g. "Thursday, 19 November 2026".</param>
@@ -226,6 +246,57 @@ public static class BuildPhotoService
     public static void Delete(LibraryStore store, LibraryLocation location, IReadOnlyCollection<string> photoIds)
     {
         foreach (var asset in store.DeleteBuildPhotos(photoIds)) ReferenceService.RemoveAssetIfUnused(store, location, asset);
+    }
+
+    // MARK: Moving to References
+
+    /// <summary>
+    /// Turns build photos into image references in the same project, in one
+    /// save. Each keeps its file, tags and box notes. The caption becomes the
+    /// title and the rest of the notes the note; the date taken becomes the
+    /// date captured. The stage isn't kept, as references don't have one. A
+    /// photo whose file the project's references already have stays where it is.
+    /// </summary>
+    public static BuildPhotoMoveResult MoveToReferences(LibraryStore store, IReadOnlyCollection<string> photoIds)
+    {
+        var entries = store.BuildPhotoEntries(photoIds);
+        var moved = new List<BuildPhotoEntry>();
+        var duplicates = new List<BuildPhotoEntry>();
+        var now = IsoDate.Now();
+        // Read before the transaction starts: every command inside it has to be part of it.
+        var hashes = entries.Select(e => e.Photo.ProjectId).Distinct(Ids.Comparer).ToDictionary(id => id,
+            id => store.ProjectReferences(id).Where(e => e.Asset is not null).Select(e => e.Asset!.Sha256).ToHashSet(StringComparer.Ordinal), Ids.Comparer);
+        store.RunInTransaction(transaction =>
+        {
+            foreach (var entry in entries)
+            {
+                var photo = entry.Photo;
+                if (entry.Asset is { } asset && !hashes[photo.ProjectId].Add(asset.Sha256))
+                {
+                    duplicates.Add(entry);
+                    continue;
+                }
+                var (title, note) = SplitNotes(photo.Notes);
+                var reference = new Reference
+                {
+                    Id = Ids.New(), CreatedAt = now, UpdatedAt = now, ProjectId = photo.ProjectId, Kind = ReferenceKind.Image,
+                    Title = title, Note = note, CapturedAt = photo.TakenAt, AssetId = photo.AssetId,
+                };
+                store.ReplaceBuildPhotoWithReference(photo.Id, reference, transaction);
+                moved.Add(entry);
+            }
+        });
+        return new BuildPhotoMoveResult(moved, duplicates);
+    }
+
+    /// <summary>The caption, and the notes after it, without losing a line.</summary>
+    private static (string? Title, string? Note) SplitNotes(string? notes)
+    {
+        var lines = (notes ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+        var index = Array.FindIndex(lines, l => l.Trim().Length > 0);
+        if (index < 0) return (null, null);
+        var rest = string.Join("\n", lines.Skip(index + 1)).Trim();
+        return (lines[index].Trim(), rest.Length == 0 ? null : rest);
     }
 
     // MARK: Exporting

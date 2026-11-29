@@ -319,6 +319,58 @@ public class BuildPhotoServiceTests
     }
 
     [Fact]
+    public void MovingToReferencesKeepsTheFileNotesTagsAndBoxNotes()
+    {
+        using var library = new TestLibrary();
+        using var store = library.OpenStore();
+        var project = ProjectService.Create(store, new ProjectDraft { Name = "Spitfire" });
+        var path = Write(library, "a.png", Images.Png(20, 10));
+        var photo = ((BuildPhotoOutcome.Added)BuildPhotoService.Add(new DirectStore(store), library.Location, [(path, null)], project.Id)[0]).Photo;
+        var taken = new DateTimeOffset(2026, 11, 20, 9, 30, 0, TimeSpan.FromHours(11));
+        BuildPhotoService.Update(store, photo, "\nCockpit painted\nSeat belts next\n\nThen the canopy", taken, BuildPhotoStage.Completed, "cockpit");
+        store.SetProjectPhoto(project.Id, photo.Id);
+        var box = ImageNotes.Add(store, null, new PixelRect(1, 1, 10, 8), 20, 10, buildPhotoId: photo.Id)!;
+        ImageNotes.SetText(store, box, "Harness buckles");
+        var asset = store.ProjectBuildPhotos(project.Id).Single().Asset!;
+
+        var result = BuildPhotoService.MoveToReferences(store, [photo.Id]);
+
+        Assert.Equal("Moved “Cockpit painted” to References.", result.Notice());
+        Assert.Empty(store.ProjectBuildPhotos(project.Id));
+        Assert.Null(store.Project(project.Id)!.ProjectPhotoId);
+        var entry = store.ProjectReferences(project.Id).Single();
+        Assert.Equal(ReferenceKind.Image, entry.Reference.Kind);
+        Assert.Equal("Cockpit painted", entry.Reference.Title);
+        Assert.Equal("Seat belts next\n\nThen the canopy", entry.Reference.Note);
+        Assert.Equal(taken, entry.Reference.CapturedAt);
+        Assert.Equal(asset.Id, entry.Asset!.Id);
+        Assert.True(File.Exists(library.Location.FullPath(asset.OriginalRelativePath)));
+        Assert.Equal(["cockpit"], entry.Tags.Select(t => t.Name));
+        var moved = Assert.Single(store.Markups(entry.Reference.Id));
+        Assert.Equal((box.Id, "Harness buckles", box.X, box.Width), (moved.Id, moved.Text, moved.X, moved.Width));
+        Assert.Contains(store.TagsByUsage(), u => u.Tag.Name == "cockpit" && u.References == 1 && u.BuildPhotos == 0);
+    }
+
+    [Fact]
+    public void MovingLeavesAPhotoTheReferencesAlreadyHave()
+    {
+        using var library = new TestLibrary();
+        using var store = library.OpenStore();
+        var project = ProjectService.Create(store, new ProjectDraft { Name = "Spitfire" });
+        var same = Write(library, "same.png", Images.Png(20, 10));
+        var other = Write(library, "other.png", Images.Png(30, 10));
+        var added = BuildPhotoService.Add(new DirectStore(store), library.Location, [(same, null), (other, null)], project.Id)
+            .Cast<BuildPhotoOutcome.Added>().Select(a => a.Photo.Id).ToList();
+        new ReferenceImporter(new DirectStore(store), library.Location, _ => true).Import([new CapturedItem.File(same)], project.Id);
+
+        var result = BuildPhotoService.MoveToReferences(store, added);
+
+        Assert.Equal("Moved “other.png” to References. References already has “same.png”, so it was left in Build Photos.", result.Notice());
+        Assert.Equal("same.png", store.ProjectBuildPhotos(project.Id).Single().Asset!.OriginalFilename);
+        Assert.Equal(2, store.ProjectReferences(project.Id).Count);
+    }
+
+    [Fact]
     public void GroupsAreCompletedThenEachDayNewestFirst()
     {
         var zone = TimeZoneInfo.CreateCustomTimeZone("AEDT", TimeSpan.FromHours(11), "AEDT", "AEDT");

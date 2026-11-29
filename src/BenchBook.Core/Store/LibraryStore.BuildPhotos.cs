@@ -131,6 +131,29 @@ public sealed partial class LibraryStore
         return assets.Distinct(Ids.Comparer).ToList();
     }
 
+    /// <summary>
+    /// Replaces a build photo with the reference given, inside a transaction the
+    /// caller runs. The reference gets the photo's tags and box notes, the photo
+    /// stops being the project photo, and then it's deleted. The file stays,
+    /// because the reference uses the same asset.
+    /// </summary>
+    public void ReplaceBuildPhotoWithReference(string photoId, Reference reference, SqliteTransaction transaction)
+    {
+        var now = IsoDate.Now();
+        ReferencesTable.InsertAll(_connection, transaction, [reference]);
+        var links = BuildPhotoTagsTable.ReadWhere(_connection, "buildPhotoId = $id", transaction, ("$id", photoId));
+        ReferenceTagsTable.InsertAll(_connection, transaction, links.Select(l => new ReferenceTag
+        {
+            Id = Ids.New(), CreatedAt = now, UpdatedAt = now, ReferenceId = reference.Id, TagId = l.TagId,
+        }));
+        // The notes keep their ids, positions and text; only what they belong to changes.
+        Run("UPDATE markups SET referenceId = $reference, buildPhotoId = NULL, updatedAt = $now WHERE buildPhotoId = $photo", transaction,
+            ("$reference", reference.Id), ("$now", IsoDate.Write(now)), ("$photo", photoId));
+        Run("UPDATE projects SET projectPhotoId = NULL WHERE projectPhotoId = $id", transaction, ("$id", photoId));
+        Run("DELETE FROM build_photos WHERE id = $id", transaction, ("$id", photoId));
+        TouchProjects(transaction, [reference.ProjectId]);
+    }
+
     // MARK: Tags
 
     /// <summary>Adds the tag to every build photo that doesn't have it.</summary>

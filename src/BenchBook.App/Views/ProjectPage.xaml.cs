@@ -108,7 +108,7 @@ public sealed partial class ProjectPage : Page
                 ? _paint ??= new ProjectPaintView(_args.Services, _args.Project)
                 : sender.SelectedItem == AftermarketTab
                     ? _aftermarket ??= new ProjectAftermarketView(_args.Services, _args.Project)
-                    : _photos ??= new BuildPhotosView(_args.Services, _args.Project, () => _ = ShowProjectPhoto());
+                    : _photos ??= new BuildPhotosView(_args.Services, _args.Project, () => _ = ShowProjectPhoto(), () => Tabs.SelectedItem = ReferencesTab);
     }
 
     // Kits, References, Paint, Aftermarket, Build Photos: Ctrl+1 to Ctrl+5, as the Mac's ⌘1 to ⌘5.
