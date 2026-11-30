@@ -256,7 +256,7 @@ public class AftermarketTests
             Assert.Throws<AftermarketException>(() => AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Decals", ProductUrl = "not a page" })).Message);
 
         var decals = AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "50th Anniversary", ProductUrl = "hannants.co.uk/product/x", Status = "inStash" });
-        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Resin seat", Type = "resin", Status = "considering" });
+        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Resin seat", Type = "seats", Material = "resin", Status = "considering" });
         AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Odd", Status = "fromTheFuture" });
         Assert.Equal("https://hannants.co.uk/product/x", store.AftermarketItem(decals.Id)!.ProductUrl);
         Assert.Equal(["Resin seat", "50th Anniversary", "Odd"], AftermarketKinds.Sorted(store.AftermarketItems(project.Id)).Select(i => i.ProductName));

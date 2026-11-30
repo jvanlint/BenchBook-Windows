@@ -187,7 +187,7 @@ internal sealed partial class SearchPage : Page
         ToolTipService.SetToolTip(link, "Show in Project");
         link.Click += (_, _) => _services.ShowAftermarket?.Invoke(item.ProjectId);
         TableRows.Cell(row, link, 0);
-        var details = string.Join(" · ", new[] { item.Manufacturer, LibrarySearch.AftermarketTypeName(item.Type) }.Where(s => !string.IsNullOrEmpty(s)));
+        var details = string.Join(" · ", new[] { item.Manufacturer, BenchBook.Core.Paints.AftermarketKinds.Description(item) }.Where(s => !string.IsNullOrEmpty(s)));
         TableRows.Cell(row, Secondary(details), 1);
 
         var menu = new MenuFlyout();

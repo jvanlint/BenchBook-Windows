@@ -116,7 +116,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
         TableRows.Cell(grid, picture, 0);
 
         TableRows.Cell(grid, TableRows.TwoLines(item.ProductName, AftermarketKinds.SecondaryLine(item)), 1);
-        TableRows.Cell(grid, TableRows.Text(AftermarketKinds.TypeName(item.Type), secondary: true), 2);
+        TableRows.Cell(grid, TableRows.Text(AftermarketKinds.Description(item), secondary: true), 2);
         TableRows.Cell(grid, TableRows.Text(item.ScaleCompatibility ?? "", secondary: true), 3);
 
         var status = new ComboBox { MinWidth = 140 };
@@ -141,7 +141,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
             link.Click += async (_, _) => await Opener.OpenLink(url);
             TableRows.Cell(grid, link, 5);
         }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{item.ProductName}, {AftermarketKinds.TypeName(item.Type)}, {AftermarketKinds.StatusName(item.Status)}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{item.ProductName}, {AftermarketKinds.Description(item)}, {AftermarketKinds.StatusName(item.Status)}");
     }
 
     private async Task LoadPicture(Grid holder, Asset asset)

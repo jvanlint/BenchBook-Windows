@@ -7,23 +7,66 @@ namespace BenchBook.Core.Paints;
 
 public static class AftermarketKinds
 {
-    public static readonly IReadOnlyList<string> Types = ["decals", "resin", "photoEtch", "printed3D", "masks", "metal", "wheels", "figures", "other"];
+    /// <summary>What a part is, stored in <c>type</c> (schema 7.0.0, #2).</summary>
+    public static readonly IReadOnlyList<string> Types =
+    [
+        "decals", "masks", "wheels", "tracks", "guns", "ordnance", "cockpit", "seats", "engine", "exhaust",
+        "undercarriage", "figures", "detailSet", "conversion", "other",
+    ];
+
+    /// <summary>What a part is made of, stored in <c>material</c>. A part may have none, e.g. decals.</summary>
+    public static readonly IReadOnlyList<string> Materials = ["resin", "photoEtch", "printed3D", "metal", "brass", "plastic", "rubber", "other"];
 
     /// <summary>In the order a part usually moves through a build.</summary>
     public static readonly IReadOnlyList<string> Statuses = ["considering", "ordered", "inStash", "using", "used", "notUsing"];
 
+    /// <summary>A type this version doesn't know, e.g. from a newer app, shows as Other.</summary>
     public static string TypeName(string type) => type switch
     {
         "decals" => "Decals",
+        "masks" => "Masks",
+        "wheels" => "Wheels",
+        "tracks" => "Tracks",
+        "guns" => "Guns and barrels",
+        "ordnance" => "Ordnance",
+        "cockpit" => "Cockpit and interior",
+        "seats" => "Seats",
+        "engine" => "Engine",
+        "exhaust" => "Exhaust",
+        "undercarriage" => "Undercarriage",
+        "figures" => "Figures",
+        "detailSet" => "Detail set",
+        "conversion" => "Conversion",
+        _ => "Other",
+    };
+
+    /// <summary>Null for none. A material this version doesn't know shows as Other.</summary>
+    public static string? MaterialName(string? material) => material switch
+    {
+        null or "" => null,
         "resin" => "Resin",
         "photoEtch" => "Photo-etch",
         "printed3D" => "3D printed",
-        "masks" => "Masks",
-        "metal" => "Metal parts",
-        "wheels" => "Wheels",
-        "figures" => "Figures",
-        "other" => "Other",
-        _ => type,
+        "metal" => "Metal",
+        "brass" => "Brass",
+        "plastic" => "Plastic",
+        "rubber" => "Rubber or vinyl",
+        _ => "Other",
+    };
+
+    /// <summary>e.g. "Wheels · Resin", or "Decals" with no material.</summary>
+    public static string Description(AftermarketItem item) =>
+        MaterialName(item.Material) is { } material ? $"{TypeName(item.Type)} · {material}" : TypeName(item.Type);
+
+    /// <summary>
+    /// A type from before schema 7.0.0 as a part and a material. The old
+    /// material types become Other made of that material; the rest are kept
+    /// with no material. Unknown types are kept as they are.
+    /// </summary>
+    public static (string Type, string? Material) FromSchema6(string type) => type switch
+    {
+        "resin" or "photoEtch" or "printed3D" or "metal" => ("other", type),
+        _ => (type, null),
     };
 
     public static string StatusName(string status) => status switch
@@ -56,6 +99,8 @@ public sealed record AftermarketDraft
     public string Manufacturer { get; init; } = "";
     public string ProductNumber { get; init; } = "";
     public string Type { get; init; } = "decals";
+    /// <summary>Null for none.</summary>
+    public string? Material { get; init; }
     public string Status { get; init; } = "considering";
     public string ScaleCompatibility { get; init; } = "";
     public string ProductUrl { get; init; } = "";
@@ -83,7 +128,7 @@ public sealed record AftermarketDraft
     public static AftermarketDraft From(AftermarketItem item) => new()
     {
         ProductName = item.ProductName, Manufacturer = item.Manufacturer, ProductNumber = item.ProductNumber ?? "",
-        Type = item.Type, Status = item.Status, ScaleCompatibility = item.ScaleCompatibility ?? "",
+        Type = item.Type, Material = item.Material, Status = item.Status, ScaleCompatibility = item.ScaleCompatibility ?? "",
         ProductUrl = item.ProductUrl ?? "", Notes = item.Notes ?? "",
     };
 }
@@ -215,6 +260,7 @@ public static class AftermarketService
     private static AftermarketDraft Tidy(AftermarketDraft d) => d with
     {
         ProductName = d.ProductName.Trim(), Manufacturer = d.Manufacturer.Trim(), ProductNumber = d.ProductNumber.Trim(),
+        Material = string.IsNullOrWhiteSpace(d.Material) ? null : d.Material,
         ScaleCompatibility = d.ScaleCompatibility.Trim(), ProductUrl = d.ParsedUrl?.AbsoluteUri ?? "", Notes = d.Notes.Trim(),
     };
 
@@ -225,6 +271,7 @@ public static class AftermarketService
         item.Manufacturer = t.Manufacturer;
         item.ProductNumber = t.ProductNumber.Length == 0 ? null : t.ProductNumber;
         item.Type = t.Type;
+        item.Material = t.Material;
         item.Status = t.Status;
         item.ScaleCompatibility = t.ScaleCompatibility.Length == 0 ? null : t.ScaleCompatibility;
         item.ProductUrl = t.ProductUrl.Length == 0 ? null : t.ProductUrl;

@@ -311,7 +311,10 @@ public sealed class AftermarketItem : LibraryRecord
     public required string ProductName { get; set; }
     public required string Manufacturer { get; set; }
     public string? ProductNumber { get; set; }
+    /// <summary>What the part is: <c>AftermarketKinds.Types</c>.</summary>
     public required string Type { get; set; }
+    /// <summary>What it's made of, if anything: <c>AftermarketKinds.Materials</c>. Schema 7.0.0.</summary>
+    public string? Material { get; set; }
     public required string Status { get; set; }
     public string? ScaleCompatibility { get; set; }
     public string? ProductUrl { get; set; }
@@ -326,6 +329,7 @@ public sealed class AftermarketItem : LibraryRecord
         ScaleCompatibility = Optional(ScaleCompatibility);
         ProductUrl = Optional(ProductUrl);
         Notes = Optional(Notes);
+        Material = Optional(Material);
         ImageAssetId = TidyId(Optional(ImageAssetId));
     }
 }

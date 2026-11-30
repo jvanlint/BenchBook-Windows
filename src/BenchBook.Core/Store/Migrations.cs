@@ -266,6 +266,14 @@ internal static class Migrations
         );
         CREATE INDEX paint_mix_parts_paint ON paint_mix_parts(paintId);
         """, UpgradeTo6),
+
+        // 3: library schema 7.0.0. An aftermarket part's type is what it is, and
+        // the new material is what it's made of (#2). The old material types
+        // become Other made of that material.
+        new("7.0.0", """
+        ALTER TABLE aftermarket_items ADD COLUMN material TEXT;
+        UPDATE aftermarket_items SET material = type, type = 'other' WHERE type IN ('resin', 'photoEtch', 'printed3D', 'metal');
+        """),
     ];
 
     public static int Latest => Steps.Count;

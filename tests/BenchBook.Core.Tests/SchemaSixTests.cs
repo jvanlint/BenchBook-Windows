@@ -131,7 +131,7 @@ public class SchemaUpgradeTests
 
         SchemaUpgrades.Upgrade(library);
 
-        Assert.Equal("6.0.0", (string?)library["schemaVersion"]);
+        Assert.Equal("7.0.0", (string?)library["schemaVersion"]);
         var projects = library["projects"]!.AsArray();
         Assert.Equal("Gear first.\n\nKit: Tamiya · 61098 · 1:48", (string?)projects[0]!["notes"]);
         Assert.False(projects[0]!.AsObject().ContainsKey("manufacturer"));
@@ -148,9 +148,9 @@ public class SchemaUpgradeTests
     [Fact]
     public void ACurrentOrNewerLibraryIsLeftAlone()
     {
-        var library = JsonNode.Parse("""{ "schemaVersion": "6.1.0", "paints": [ { "standardCode": "FS 36320" } ] }""")!.AsObject();
+        var library = JsonNode.Parse("""{ "schemaVersion": "7.1.0", "paints": [ { "standardCode": "FS 36320" } ] }""")!.AsObject();
         SchemaUpgrades.Upgrade(library);
-        Assert.Equal("6.1.0", (string?)library["schemaVersion"]);
+        Assert.Equal("7.1.0", (string?)library["schemaVersion"]);
         Assert.Equal("FS 36320", (string?)library["paints"]![0]!["standardCode"]);
     }
 
@@ -206,7 +206,7 @@ public class SchemaUpgradeTests
 
         // The copy is the old store, untouched.
         var copy = LibraryStore.UpgradeCopyPath(library.Location.StorePath);
-        Assert.EndsWith("BenchBook Before 6.0.0.db", copy);
+        Assert.EndsWith("BenchBook Before 7.0.0.db", copy);
         using (var old = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = copy, Pooling = false, Mode = SqliteOpenMode.ReadOnly }.ToString()))
         {
             old.Open();
@@ -249,7 +249,7 @@ public class SchemaUpgradeTests
         project.Remove("projectPhotoId");
         var library = BackupReading.ReadLibraryJson(json);
 
-        Assert.Equal("6.0.0", library.SchemaVersion);
+        Assert.Equal("7.0.0", library.SchemaVersion);
         Assert.EndsWith("Kit: Tamiya · 61098 · 1:48", library.Projects[0].Notes);
         var grey = library.Paints.Single(p => p.Code == "XF-54");
         Assert.Equal(("bs381c", "640"), (grey.StandardSystem, grey.StandardCode));

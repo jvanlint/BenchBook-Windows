@@ -118,7 +118,7 @@ public sealed class LibrarySearch
         _paints = snapshot.Paints.OrderBy(p => p.Brand, NaturalComparer.Instance).ThenBy(p => p.Code, NaturalComparer.Instance)
             .Select(p => (p, Fields(p.Brand, p.Range, p.Code, p.Name, p.Standard?.SearchText, p.Notes))).ToList();
         _items = snapshot.AftermarketItems.OrderBy(i => i.ProductName, NaturalComparer.Instance)
-            .Select(i => (i, Fields(i.ProductName, i.Manufacturer, i.ProductNumber, AftermarketTypeName(i.Type), i.ScaleCompatibility, i.Notes,
+            .Select(i => (i, Fields(i.ProductName, i.Manufacturer, i.ProductNumber, AftermarketTypeName(i.Type), Paints.AftermarketKinds.MaterialName(i.Material), i.ScaleCompatibility, i.Notes,
                 Uri.TryCreate(i.ProductUrl, UriKind.Absolute, out var url) ? url.Host : null))).ToList();
 
         var entries = store.ReferenceEntries(snapshot.References.Select(r => r.Id));

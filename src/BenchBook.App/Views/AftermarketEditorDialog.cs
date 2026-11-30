@@ -18,7 +18,8 @@ internal sealed class AftermarketEditorDialog : ContentDialog
     private readonly TextBox _name = new() { Header = "Name", PlaceholderText = "e.g. 50th Anniversary 2015" };
     private readonly TextBox _manufacturer = new() { Header = "Manufacturer", PlaceholderText = "e.g. Galaxy Models" };
     private readonly TextBox _number = new() { Header = "Product Number", PlaceholderText = "Optional" };
-    private readonly ComboBox _type = new() { Header = "Type", MinWidth = 200 };
+    private readonly ComboBox _type = new() { Header = "Part", MinWidth = 200 };
+    private readonly ComboBox _material = new() { Header = "Material", MinWidth = 200 };
     private readonly ComboBox _status = new() { Header = "Status", MinWidth = 200 };
     private readonly TextBox _scale = new() { Header = "Scale or Fits", PlaceholderText = "e.g. 1:48, Tamiya F-16C" };
     private readonly TextBox _url = new() { Header = "Product Page", PlaceholderText = "https://…" };
@@ -41,6 +42,9 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         _error.Foreground = _urlError.Foreground;
 
         foreach (var type in AftermarketKinds.Types) _type.Items.Add(AftermarketKinds.TypeName(type));
+        // "None" first, for decals, masks and the like.
+        _material.Items.Add("None");
+        foreach (var material in AftermarketKinds.Materials) _material.Items.Add(AftermarketKinds.MaterialName(material));
         foreach (var status in AftermarketKinds.Statuses) _status.Items.Add(AftermarketKinds.StatusName(status));
 
         var draft = item is null ? AftermarketDraft.For(project) : AftermarketDraft.From(item);
@@ -53,9 +57,12 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         // A type or status this version doesn't know is kept unless it's changed.
         _unknownType = AftermarketKinds.Types.Contains(draft.Type) ? null : draft.Type;
         _unknownStatus = AftermarketKinds.Statuses.Contains(draft.Status) ? null : draft.Status;
+        _unknownMaterial = draft.Material is null || AftermarketKinds.Materials.Contains(draft.Material) ? null : draft.Material;
         _type.SelectedIndex = Math.Max(0, AftermarketKinds.Types.ToList().IndexOf(draft.Type is var t && _unknownType is null ? t : "other"));
         _status.SelectedIndex = Math.Max(0, AftermarketKinds.Statuses.ToList().IndexOf(draft.Status));
+        _material.SelectedIndex = draft.Material is null ? 0 : 1 + AftermarketKinds.Materials.ToList().IndexOf(_unknownMaterial is null ? draft.Material : "other");
         _type.SelectionChanged += (_, _) => _unknownType = null;
+        _material.SelectionChanged += (_, _) => _unknownMaterial = null;
         _status.SelectionChanged += (_, _) => _unknownStatus = null;
 
         _picture = new PictureWell(services, () => Draft.ParsedUrl, "Picture of the part", item?.ImageAssetId);
@@ -64,7 +71,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         _name.TextChanged += (_, _) => UpdateState();
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 460 };
-        foreach (var child in new UIElement[] { _name, _manufacturer, _number, _type, _status, _scale, _url, _urlError, _notes, _picture, _error })
+        foreach (var child in new UIElement[] { _name, _manufacturer, _number, _type, _material, _status, _scale, _url, _urlError, _notes, _picture, _error })
             panel.Children.Add(child);
         Content = new ScrollViewer { Content = panel, MaxHeight = 600 };
 
@@ -75,11 +82,13 @@ internal sealed class AftermarketEditorDialog : ContentDialog
 
     private string? _unknownType;
     private string? _unknownStatus;
+    private string? _unknownMaterial;
 
     private AftermarketDraft Draft => new()
     {
         ProductName = _name.Text, Manufacturer = _manufacturer.Text, ProductNumber = _number.Text,
         Type = _unknownType ?? AftermarketKinds.Types[Math.Max(0, _type.SelectedIndex)],
+        Material = _unknownMaterial ?? (_material.SelectedIndex > 0 ? AftermarketKinds.Materials[_material.SelectedIndex - 1] : null),
         Status = _unknownStatus ?? AftermarketKinds.Statuses[Math.Max(0, _status.SelectedIndex)],
         ScaleCompatibility = _scale.Text, ProductUrl = _url.Text, Notes = _notes.Text.Replace("\r\n", "\n").Replace('\r', '\n'),
     };
