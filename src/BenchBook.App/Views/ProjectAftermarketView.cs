@@ -14,7 +14,7 @@ namespace BenchBook.App.Views;
 /// <summary>A project's Aftermarket tab (screens.md, "Aftermarket tab").</summary>
 internal sealed partial class ProjectAftermarketView : UserControl
 {
-    private static readonly string[] Widths = ["48", "2*", "1*", "1*", "150", "44"];
+    private static readonly string[] Widths = ["48", "2*", "1*", "1*", "1*", "150", "44"];
 
     private readonly AppServices _services;
     private readonly Project _project;
@@ -38,7 +38,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; await Delete(Selected()); }
         };
-        _header = TableRows.Header(Widths, [("Picture", null), ("Part", null), ("Type", null), ("Scale or Fits", null), ("Status", null), ("Link", null)], null, true, null);
+        _header = TableRows.Header(Widths, [("Picture", null), ("Part", null), ("Type", null), ("Material", null), ("Scale or Fits", null), ("Status", null), ("Link", null)], null, true, null);
 
         var add = new Button { Content = "Add Part…" };
         ToolTipService.SetToolTip(add, "Add decals, resin or other parts for this build");
@@ -116,8 +116,9 @@ internal sealed partial class ProjectAftermarketView : UserControl
         TableRows.Cell(grid, picture, 0);
 
         TableRows.Cell(grid, TableRows.TwoLines(item.ProductName, AftermarketKinds.SecondaryLine(item)), 1);
-        TableRows.Cell(grid, TableRows.Text(AftermarketKinds.Description(item), secondary: true), 2);
-        TableRows.Cell(grid, TableRows.Text(item.ScaleCompatibility ?? "", secondary: true), 3);
+        TableRows.Cell(grid, TableRows.Text(AftermarketKinds.TypeName(item.Type), secondary: true), 2);
+        TableRows.Cell(grid, TableRows.Text(AftermarketKinds.MaterialName(item.Material) ?? "", secondary: true), 3);
+        TableRows.Cell(grid, TableRows.Text(item.ScaleCompatibility ?? "", secondary: true), 4);
 
         var status = new ComboBox { MinWidth = 140 };
         foreach (var name in AftermarketKinds.Statuses) status.Items.Add(AftermarketKinds.StatusName(name));
@@ -131,7 +132,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
             _services.WithStore(s => { AftermarketService.SetStatus(s, new[] { item }, AftermarketKinds.Statuses[status.SelectedIndex]); return 0; });
             Changed();
         };
-        TableRows.Cell(grid, status, 4);
+        TableRows.Cell(grid, status, 5);
 
         if (item.ProductUrl is { } url && Uri.TryCreate(url, UriKind.Absolute, out var page))
         {
@@ -139,7 +140,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
             ToolTipService.SetToolTip(link, $"Open {page.Host}");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(link, "Open Product Page");
             link.Click += async (_, _) => await Opener.OpenLink(url);
-            TableRows.Cell(grid, link, 5);
+            TableRows.Cell(grid, link, 6);
         }
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{item.ProductName}, {AftermarketKinds.Description(item)}, {AftermarketKinds.StatusName(item.Status)}");
     }

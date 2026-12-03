@@ -7,7 +7,7 @@ namespace BenchBook.Core.Model;
 /// The changes between library schema versions that move data, so an older
 /// library or backup reads as the current one (library-format.md,
 /// "Compatibility"; behaviour.md, "Upgrading from schema 3" and "from schema 4";
-/// the aftermarket material, 7.0.0, from BenchBook-Windows#2 until the spec has it).
+/// "Upgrading from schema 6", and Windows 1.5.0's "cockpit" type, #3).
 /// The other versions only add records or fields, which read as empty.
 /// </summary>
 public static class SchemaUpgrades
@@ -51,11 +51,18 @@ public static class SchemaUpgrades
         {
             foreach (var item in Objects(library, "aftermarketItems"))
             {
+                if (Text(item, "material").Length > 0) continue;
                 var (type, material) = Paints.AftermarketKinds.FromSchema6(Text(item, "type"));
                 if (material is null) continue;
                 item["type"] = type;
                 item["material"] = material;
             }
+        }
+        if (version < new Version(8, 0, 0))
+        {
+            // BenchBook for Windows 1.5.0 wrote 7.0.0 files with "cockpit" (#3).
+            foreach (var item in Objects(library, "aftermarketItems"))
+                if (Text(item, "type") == "cockpit") item["type"] = "interior";
         }
         if (TryParse(LibrarySnapshot.CurrentSchemaVersion, out var current) && version < current)
             library["schemaVersion"] = LibrarySnapshot.CurrentSchemaVersion;

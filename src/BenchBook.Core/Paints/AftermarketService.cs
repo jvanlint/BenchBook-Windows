@@ -10,7 +10,7 @@ public static class AftermarketKinds
     /// <summary>What a part is, stored in <c>type</c> (schema 7.0.0, #2).</summary>
     public static readonly IReadOnlyList<string> Types =
     [
-        "decals", "masks", "wheels", "tracks", "guns", "ordnance", "cockpit", "seats", "engine", "exhaust",
+        "decals", "masks", "wheels", "tracks", "guns", "ordnance", "interior", "seats", "engine", "exhaust",
         "undercarriage", "figures", "detailSet", "conversion", "other",
     ];
 
@@ -29,7 +29,7 @@ public static class AftermarketKinds
         "tracks" => "Tracks",
         "guns" => "Guns and barrels",
         "ordnance" => "Ordnance",
-        "cockpit" => "Cockpit and interior",
+        "interior" => "Cockpit and interior",
         "seats" => "Seats",
         "engine" => "Engine",
         "exhaust" => "Exhaust",

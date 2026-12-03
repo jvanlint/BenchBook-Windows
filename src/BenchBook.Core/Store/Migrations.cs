@@ -274,6 +274,12 @@ internal static class Migrations
         ALTER TABLE aftermarket_items ADD COLUMN material TEXT;
         UPDATE aftermarket_items SET material = type, type = 'other' WHERE type IN ('resin', 'photoEtch', 'printed3D', 'metal');
         """),
+
+        // 4: still 7.0.0. BenchBook for Windows 1.5.0 stored "Cockpit and
+        // interior" as cockpit; the spec stores interior (#3).
+        new("7.0.0", """
+        UPDATE aftermarket_items SET type = 'interior' WHERE type = 'cockpit';
+        """),
     ];
 
     public static int Latest => Steps.Count;

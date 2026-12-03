@@ -91,6 +91,61 @@ public class SchemaSevenTests
     }
 
     [Fact]
+    public void AnOlderTypeWithAMaterialIsLeftAlone()
+    {
+        var library = JsonNode.Parse("""{ "schemaVersion": "6.0.0", "aftermarketItems": [ { "id": "A1", "type": "resin", "material": "brass" } ] }""")!.AsObject();
+        SchemaUpgrades.Upgrade(library);
+        Assert.Equal(("resin", "brass"), ((string?)library["aftermarketItems"]![0]!["type"], (string?)library["aftermarketItems"]![0]!["material"]));
+    }
+
+    [Theory]
+    [InlineData("6.0.0")]
+    [InlineData("7.0.0")]
+    public void CockpitFromWindows15BecomesInterior(string version)
+    {
+        // BenchBook for Windows 1.5.0 wrote "cockpit"; the spec's value is "interior" (#3).
+        var library = JsonNode.Parse($$"""{ "schemaVersion": "{{version}}", "aftermarketItems": [ { "id": "A1", "type": "cockpit", "material": "resin" } ] }""")!.AsObject();
+        SchemaUpgrades.Upgrade(library);
+        Assert.Equal(("interior", "resin"), ((string?)library["aftermarketItems"]![0]!["type"], (string?)library["aftermarketItems"]![0]!["material"]));
+        Assert.Equal("Cockpit and interior", AftermarketKinds.TypeName("interior"));
+    }
+
+    [Fact]
+    public void AStoreFromWindows15HasCockpitTurnedIntoInterior()
+    {
+        using var library = new TestLibrary();
+        Directory.CreateDirectory(library.Location.AppFolder);
+        using (var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = library.Location.StorePath, Pooling = false, ForeignKeys = true }.ToString()))
+        {
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            for (var step = 0; step < 3; step++)
+            {
+                Execute(connection, transaction, Migrations.Steps[step].Sql);
+                Migrations.Steps[step].Code?.Invoke(connection, transaction);
+            }
+            Execute(connection, transaction, """
+                PRAGMA user_version = 3;
+                INSERT INTO projects (id, createdAt, updatedAt, name, subject, status)
+                    VALUES ('6A1F0C5E-0C9B-4C5E-9B1E-1F0C5E0C9B4C', '2026-11-13T09:41:07.250Z', '2026-11-13T09:41:07.250Z', 'Cobra', 'AH-1W', 'inProgress');
+                INSERT INTO aftermarket_items (id, createdAt, updatedAt, projectId, productName, manufacturer, type, material, status)
+                    VALUES ('00000001-0C9B-4C5E-9B1E-1F0C5E0C9B4C', '2026-11-13T09:41:07.250Z', '2026-11-13T09:41:07.250Z',
+                    '6A1F0C5E-0C9B-4C5E-9B1E-1F0C5E0C9B4C', 'Seat and panel', '', 'cockpit', 'resin', 'considering');
+                INSERT INTO aftermarket_items (id, createdAt, updatedAt, projectId, productName, manufacturer, type, status)
+                    VALUES ('00000002-0C9B-4C5E-9B1E-1F0C5E0C9B4C', '2026-11-13T09:41:07.250Z', '2026-11-13T09:41:07.250Z',
+                    '6A1F0C5E-0C9B-4C5E-9B1E-1F0C5E0C9B4C', 'Stars', '', 'decals', 'considering');
+                """);
+            transaction.Commit();
+        }
+
+        using var store = library.OpenStore();
+        Assert.Equal(Migrations.Latest, store.SchemaStep);
+        var items = store.ReadSnapshot().AftermarketItems.ToDictionary(i => i.ProductName);
+        Assert.Equal(("interior", "resin"), (items["Seat and panel"].Type, items["Seat and panel"].Material));
+        Assert.Equal(("decals", (string?)null), (items["Stars"].Type, items["Stars"].Material));
+    }
+
+    [Fact]
     public void APartCanBeWheelsAndResin()
     {
         using var library = new TestLibrary();

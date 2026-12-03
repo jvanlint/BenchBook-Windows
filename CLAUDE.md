@@ -187,14 +187,13 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   notes; the caption becomes the title and the rest of the notes the note; the
   date taken becomes the date captured. The stage is dropped. A photo whose
   file the references already have stays put. There's no move the other way.
-- **Ahead of the spec:** schema 7.0.0, an aftermarket part's type and
-  material (#2, BenchBook#50). Built from the issue's proposal and released
-  in 1.5.0 at the user's request, before the spec had it. Migration step 3
-  and `SchemaUpgrades` turn the old material types (`resin`, `photoEtch`,
-  `printed3D`, `metal`) into `other` with that material. Check the values
-  against `library-format.md` once BenchBook#50 updates it; a difference
-  needs a new step, as step 3 is released. Until the Mac reads 7.0.0, it
-  refuses backups and project files from this version.
+- **Schema 7.0.0**, an aftermarket part's type and material (#2,
+  BenchBook#50). 1.5.0 shipped it from the issue's proposal before the spec
+  had it, and stored "Cockpit and interior" as `cockpit`; the spec's value
+  is `interior`. Migration step 4 and `SchemaUpgrades` (for files below
+  8.0.0) turn `cockpit` into `interior` (#3). Step 4 keeps schema 7.0.0, so
+  a store that 1.5.0 already upgraded keeps its earlier "Before 7.0.0" copy
+  and gets no new one.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

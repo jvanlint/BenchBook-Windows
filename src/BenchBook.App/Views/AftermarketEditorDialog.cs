@@ -18,7 +18,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
     private readonly TextBox _name = new() { Header = "Name", PlaceholderText = "e.g. 50th Anniversary 2015" };
     private readonly TextBox _manufacturer = new() { Header = "Manufacturer", PlaceholderText = "e.g. Galaxy Models" };
     private readonly TextBox _number = new() { Header = "Product Number", PlaceholderText = "Optional" };
-    private readonly ComboBox _type = new() { Header = "Part", MinWidth = 200 };
+    private readonly ComboBox _type = new() { Header = "Type", MinWidth = 200 };
     private readonly ComboBox _material = new() { Header = "Material", MinWidth = 200 };
     private readonly ComboBox _status = new() { Header = "Status", MinWidth = 200 };
     private readonly TextBox _scale = new() { Header = "Scale or Fits", PlaceholderText = "e.g. 1:48, Tamiya F-16C" };
