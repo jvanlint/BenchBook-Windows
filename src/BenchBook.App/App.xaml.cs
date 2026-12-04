@@ -30,7 +30,26 @@ public partial class App : Application
     }
 
     /// <summary>%LOCALAPPDATA%\BenchBook\Logs\Errors.log. It stays on this PC and is never sent anywhere.</summary>
-    public static string ErrorLogPath => Path.Combine(LibraryLocation.Default().AppFolder, "Logs", "Errors.log");
+    public static string ErrorLogPath => Path.Combine(Location.AppFolder, "Logs", "Errors.log");
+
+    /// <summary>
+    /// Where the library is: %LOCALAPPDATA%\BenchBook. A Debug build started with
+    /// <c>-BenchBookLibrary &lt;folder&gt;</c> uses that folder instead, with its own
+    /// settings, so a change can be tried on a new or test library without
+    /// touching the real one.
+    /// </summary>
+    public static LibraryLocation Location { get; } = ChooseLocation();
+
+    private static LibraryLocation ChooseLocation()
+    {
+#if DEBUG
+        var arguments = Environment.GetCommandLineArgs();
+        var index = Array.IndexOf(arguments, "-BenchBookLibrary");
+        if (index >= 0 && index + 1 < arguments.Length && arguments[index + 1].Trim().Length > 0)
+            return new LibraryLocation(arguments[index + 1]);
+#endif
+        return LibraryLocation.Default();
+    }
 
     public static void LogError(Exception error)
     {
@@ -80,7 +99,7 @@ public partial class App : Application
             return;
         }
 
-        var location = LibraryLocation.Default();
+        var location = Location;
 
         // A restore scheduled by the last run finishes now, before the store opens.
         RestoreOutcome? outcome;
@@ -141,7 +160,7 @@ public partial class App : Application
 
     private void InstallUpdate(string planPath)
     {
-        var start = UpdateInstaller.Install(planPath, LibraryLocation.Default(), WaitForExit);
+        var start = UpdateInstaller.Install(planPath, Location, WaitForExit);
         try
         {
             var exe = Path.Combine(start, UpdateInstaller.ExeName);

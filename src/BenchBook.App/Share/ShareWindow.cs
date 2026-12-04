@@ -23,7 +23,7 @@ internal sealed class ShareWindow : Window
     private const string CanSave = "BenchBook can save images, PDFs, Markdown files, web links and text.";
 
     private readonly ShareOperation _operation;
-    private readonly LibraryLocation _location = LibraryLocation.Default();
+    private readonly LibraryLocation _location = App.Location;
     private readonly CaptureInbox _inbox;
     private readonly Grid _root = new() { Padding = new Thickness(20), RowSpacing = 16 };
     private readonly ContentControl _content = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };

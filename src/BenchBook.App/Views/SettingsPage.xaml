@@ -266,6 +266,7 @@
                         <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="{x:Bind ViewModel.VersionText}" IsTextSelectionEnabled="True" />
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button Content="Welcome to BenchBook" Click="Welcome_Click" ToolTipService.ToolTip="Show the welcome again: what BenchBook is for, and Scalemates import" />
                         <HyperlinkButton Content="Website" NavigateUri="https://jvanlint.github.io/BenchBook-Site/" />
                         <HyperlinkButton Content="Report a Problem" NavigateUri="https://github.com/jvanlint/BenchBook-Windows/issues" />
                     </StackPanel>

@@ -97,6 +97,7 @@ public sealed partial class MainWindow : Window
             });
         };
         services.ShowKit = ShowKit;
+        services.ShowWelcome = ShowWelcome;
         services.NewProjectFromKit = kit => _ = NewProject(kit.Name, new[] { kit });
 
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_search, "Search everything");
@@ -725,12 +726,37 @@ public sealed partial class MainWindow : Window
         BuildSidebar(current?.Id);
     }
 
+    /// <summary>
+    /// Get Started while the library has no projects, kits or paints
+    /// (behaviour.md, "Getting started"), then the usual empty states.
+    /// </summary>
     private void ShowStart()
     {
-        var message = _projects.Count == 0
-            ? new Placeholder("No Projects", "Create a project for each build to keep its references, paint and aftermarket parts together.", "Choose + beside Projects, or press Ctrl+N.")
-            : new Placeholder("No Project Selected", "Select a project in the sidebar.");
+        Placeholder message;
+        if (_projects.Count > 0)
+            message = new Placeholder("No Project Selected", "Select a project in the sidebar.");
+        else if (_services.WithStore(s => s.Holdings()).IsEmpty)
+            message = new Placeholder("Get Started",
+                "Start a project for a build you're researching, or begin with the kits in your stash or the paints on your rack.",
+                Actions: [("New Project", () => _ = NewProject()), ("Add Kits", () => SelectLibraryItem("kits")), ("Add Paints", () => SelectLibraryItem("paints"))]);
+        else
+            message = new Placeholder("No Projects", "Create a project for each build to keep its references, paint and aftermarket parts together.", "Choose + beside Projects, or press Ctrl+N.");
         ContentFrame.Navigate(typeof(PlaceholderPage), message, new SuppressNavigationTransitionInfo());
+    }
+
+    /// <summary>Shows the welcome. Afterwards, Get Started gives way if the welcome filled the library.</summary>
+    private async Task ShowWelcome()
+    {
+        var welcome = new WelcomeDialog(_services) { XamlRoot = Content.XamlRoot };
+        try
+        {
+            await welcome.ShowAsync();
+        }
+        catch (System.Runtime.InteropServices.COMException)
+        {
+            return; // Another dialog is open, and only one can show at a time.
+        }
+        if (welcome.Changed && Navigation.SelectedItem is null) ShowStart();
     }
 
     private void Navigation_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -873,7 +899,14 @@ public sealed partial class MainWindow : Window
     private async void Navigation_Loaded(object sender, RoutedEventArgs e)
     {
         await ShowRestoreOutcome();
-        // After the restore's message: only one dialog can be open at a time.
+        // A new, empty library is welcomed, once (behaviour.md, "Getting started").
+        if (!_services.Settings.WelcomeOffered)
+        {
+            var welcome = BenchBook.Core.Onboarding.TakeWelcome(_services.Settings, _services.WithStore(s => s.Holdings()).IsEmpty);
+            _services.SaveSettings();
+            if (welcome) await ShowWelcome();
+        }
+        // After the restore's message and the welcome: only one dialog can be open at a time.
         var updated = Updated;
         Updated = null;
         if (_services.Updates is { } updates) await updates.LaunchedAsync(updated);

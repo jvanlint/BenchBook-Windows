@@ -20,6 +20,8 @@ public sealed partial class ReferencesView : UserControl
     private AppServices _services = null!;
     private Project _project = null!;
     private List<ReferenceTile> _tiles = [];
+    /// <summary>The References tips, one at a time, above the grid.</summary>
+    private TeachingTip? _tip;
 
     // The filter is view state only; it isn't saved.
     private string? _kind;
@@ -43,6 +45,7 @@ public sealed partial class ReferencesView : UserControl
         };
         KeyboardAccelerators.Add(editTags);
         KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        Loaded += (_, _) => { if (_services is not null) UpdateTip(); };
 
         // Tiles handle their own presses, so listen for handled ones too.
         Gallery.AddHandler(PointerPressedEvent, new PointerEventHandler(Gallery_PointerPressed), handledEventsToo: true);
@@ -63,6 +66,11 @@ public sealed partial class ReferencesView : UserControl
         }
         _services = services;
         _project = project;
+        if (_tip is null)
+        {
+            _tip = TipViews.Create(services, UpdateTip);
+            ((Grid)Content).Children.Add(_tip);
+        }
         services.LinkDetailsSaved += LinkDetailsSaved;
         services.LibraryChanged += LibraryChanged;
         services.TransferNoticed += TransferNoticed;
@@ -74,6 +82,7 @@ public sealed partial class ReferencesView : UserControl
 
     private void View_Unloaded(object sender, RoutedEventArgs e)
     {
+        if (_tip is not null) TipViews.Hide(_tip);
         _services.LinkDetailsSaved -= LinkDetailsSaved;
         _services.LibraryChanged -= LibraryChanged;
         _services.TransferNoticed -= TransferNoticed;
@@ -126,6 +135,17 @@ public sealed partial class ReferencesView : UserControl
 
         ApplyFilter(selected);
         foreach (var tile in _tiles) _ = tile.LoadPictureAsync(_services);
+        UpdateTip();
+    }
+
+    /// <summary>Add Research from Anywhere once the project has a reference, then Tag Your References at three.</summary>
+    private void UpdateTip()
+    {
+        if (_tip is null || !IsLoaded) return;
+        if (BenchBook.Core.Onboarding.ReferencesTip(_services.Settings.TipsSeen, _tiles.Count) is { } id)
+            TipViews.Show(_services, _tip, id, Gallery, TeachingTipPlacementMode.Top);
+        else if (_tip.IsOpen)
+            TipViews.Hide(_tip);
     }
 
     private void ApplyFilter(ISet<string>? reselect = null)

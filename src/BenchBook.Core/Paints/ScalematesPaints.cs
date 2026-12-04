@@ -57,6 +57,17 @@ public sealed record ScalematesPaintSummary
     /// <summary>Company names not in the table, as written in the file.</summary>
     public IReadOnlyList<string> UnknownCompanies { get; init; } = [];
 
+    /// <summary>The welcome's line for it: "14 Paints Marked Owned, 3 Added", or "1 Paint Marked Owned".</summary>
+    public string Title
+    {
+        get
+        {
+            var owned = MarkedOwned + Added;
+            var title = $"{owned:N0} {(owned == 1 ? "Paint" : "Paints")} Marked Owned";
+            return Added > 0 ? $"{title}, {Added:N0} Added" : title;
+        }
+    }
+
     /// <summary>The "Imported Your Scalemates Stash" message (screens.md, "Paints catalogue").</summary>
     public string Message
     {

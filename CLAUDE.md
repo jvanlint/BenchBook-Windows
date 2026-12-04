@@ -98,6 +98,12 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
   as PDFKit gives them on the Mac, with the crop box as the page's bounds.
 - Run: open `BenchBook.slnx` in Visual Studio and start `BenchBook.App` (x64).
   Deploying a development package needs Developer Mode.
+- A Debug build started with `-BenchBookLibrary <folder>` uses that folder
+  for its library and settings instead of `%LOCALAPPDATA%\BenchBook`
+  (`App.Location`). Use it to try a change on a new or test library: a
+  build with a new migration step would otherwise upgrade the user's real
+  library, which older releases then refuse. A new folder starts empty, so
+  the welcome shows.
 - The store's tables mirror `library.json`, with camelCase column names taken
   from the record properties (`Store\TableMap.cs`). Schema changes are new
   numbered steps in `Store\Migrations.cs`; never edit a released step.
@@ -194,7 +200,20 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   8.0.0) turn `cockpit` into `interior` (#3). Step 4 keeps schema 7.0.0, so
   a store that 1.5.0 already upgraded keeps its earlier "Before 7.0.0" copy
   and gets no new one.
+- **Done:** getting started (#4, BenchBook#51; `Core\Library\Onboarding.cs`,
+  `Views\WelcomeDialog.cs`, `Views\TipViews.cs`). The welcome is decided once
+  (`Settings.WelcomeOffered`), shows at launch for an empty library and from
+  Settings › About. It has Welcome, Already on Scalemates? and You're
+  Ready; the paint lists step comes with #6. A dialog can't open over it, so
+  an import's Details… and failures show inside the step. Get Started
+  replaces No Projects while there are no projects, kits or paints. Tips are
+  TeachingTips, recorded in `Settings.TipsSeen` only when the user closes
+  them: Add Research and Tag Your References above the References grid, one
+  at a time; Describe What You See at Draw Box; Paints to Buy at "N to buy".
+  The Safari tip waits for the browser extension; Start with a Paint List
+  comes with #6.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
+  Paint lists (#6) and Delete Library (#5), from Mac 1.5.0.
 
 ## Releasing
 

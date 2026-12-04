@@ -127,6 +127,9 @@ public sealed class AppServices : IDisposable, IStoreAccess
     /// <summary>Shows a kit on the Kits screen. Set by the window.</summary>
     public Action<string>? ShowKit { get; set; }
 
+    /// <summary>Shows the welcome (Settings › About › Welcome to BenchBook). Set by the window.</summary>
+    public Func<Task>? ShowWelcome { get; set; }
+
     /// <summary>Opens the new-project sheet named after the kit, with the kit chosen. Set by the window.</summary>
     public Action<BenchBook.Core.Model.Kit>? NewProjectFromKit { get; set; }
 

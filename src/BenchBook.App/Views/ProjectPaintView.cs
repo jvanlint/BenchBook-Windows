@@ -22,6 +22,7 @@ internal sealed partial class ProjectPaintView : UserControl
     private readonly FrameworkElement _header;
     private readonly StackPanel _empty = new() { Spacing = 10, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private PaintCatalogue _catalogue = new([], [], []);
+    private readonly TeachingTip _tip;
 
     public ProjectPaintView(AppServices services, Project project)
     {
@@ -62,6 +63,9 @@ internal sealed partial class ProjectPaintView : UserControl
         root.Children.Add(_list);
         Grid.SetRow(_empty, 2);
         root.Children.Add(_empty);
+        _tip = TipViews.Create(services);
+        root.Children.Add(_tip);
+        Unloaded += (_, _) => TipViews.Hide(_tip);
         Content = root;
         Load();
     }
@@ -100,7 +104,10 @@ internal sealed partial class ProjectPaintView : UserControl
             buy.Children.Add(new FontIcon { Glyph = "\uE7BF", FontSize = 12, Foreground = orange });
             buy.Children.Add(new TextBlock { Text = $"{toBuy:N0} to buy", Foreground = orange });
             _summary.Children.Add(buy);
+            TipViews.Show(_services, _tip, BenchBook.Core.Onboarding.Tips.PaintsToBuy, buy, TeachingTipPlacementMode.Bottom);
         }
+        else if (_tip.IsOpen)
+            TipViews.Hide(_tip);
         if (unchosen > 0)
         {
             var without = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };

@@ -7,5 +7,6 @@
         <TextBlock x:Name="TitleText" Style="{StaticResource SubtitleTextBlockStyle}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="SubtitleText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
         <TextBlock x:Name="BodyText" Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+        <StackPanel x:Name="ActionButtons" Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8" Margin="0,8,0,0" />
     </StackPanel>
 </Page>

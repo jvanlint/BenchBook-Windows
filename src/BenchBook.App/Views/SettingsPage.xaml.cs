@@ -59,6 +59,11 @@ public sealed partial class SettingsPage : Page
 
     private void ShowLibrary_Click(object sender, RoutedEventArgs e) => Shell.OpenFolder(ViewModel.LibraryPath);
 
+    private async void Welcome_Click(object sender, RoutedEventArgs e)
+    {
+        if (App.Services?.ShowWelcome is { } show) await show();
+    }
+
     private async void CleanUp_Click(object sender, RoutedEventArgs e) => await ViewModel.CleanUpAsync();
 
     private async void ClearThumbnails_Click(object sender, RoutedEventArgs e) => await ViewModel.ClearThumbnailsAsync();

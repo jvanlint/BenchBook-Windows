@@ -456,7 +456,7 @@ internal sealed partial class KitsPage : Page
     }
 
     /// <summary>UTF-8, or Latin-1 when the file isn't valid UTF-8 (some spreadsheets save that way).</summary>
-    private static string ReadText(string path)
+    internal static string ReadText(string path)
     {
         var bytes = File.ReadAllBytes(path);
         try { return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes); }

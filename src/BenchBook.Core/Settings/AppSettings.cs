@@ -32,6 +32,10 @@ public sealed class AppSettings
     public Dictionary<string, int[]> WindowFrames { get; set; } = [];
     /// <summary>The last colour chosen for each kind of PDF markup.</summary>
     public Dictionary<string, string> MarkupColors { get; set; } = [];
+    /// <summary>Set once the welcome has been offered, shown or not (<see cref="Onboarding.TakeWelcome"/>).</summary>
+    public bool WelcomeOffered { get; set; }
+    /// <summary>The tips the user has closed, by id (<see cref="Onboarding.Tips"/>). Each shows once.</summary>
+    public List<string> TipsSeen { get; set; } = [];
 
     private static readonly JsonSerializerOptions Options = new()
     {

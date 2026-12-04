@@ -113,8 +113,13 @@ internal sealed partial class ImageViewerWindow : Window
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(App.IconPath);
         WindowFrames.Restore(this, services, "image", 1100, 760);
-        Content = Build();
+        var root = Build();
+        Content = root;
         _showBoxes.IsChecked = services.Settings.ShowNoteBoxes;
+        // Describe What You See, pointing at Draw Box, once.
+        var tip = Views.TipViews.Create(services);
+        root.Children.Add(tip);
+        Views.TipViews.Show(services, tip, BenchBook.Core.Onboarding.Tips.DrawBox, _drawBox, TeachingTipPlacementMode.Bottom);
         Closed += (_, _) =>
         {
             CommitTyping();
