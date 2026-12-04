@@ -228,6 +228,14 @@ public sealed partial class LibraryStore : IDisposable
         Scalar<long>(_connection, "SELECT count(*) FROM reference_items"),
         Scalar<long>(_connection, "SELECT count(*) FROM paints"));
 
+    /// <summary>Everything Delete Library removes, for its warning.</summary>
+    public Backup.LibraryContents Contents() => new(
+        Scalar<long>(_connection, "SELECT count(*) FROM projects"),
+        Scalar<long>(_connection, "SELECT count(*) FROM reference_items"),
+        Scalar<long>(_connection, "SELECT count(*) FROM kits"),
+        Scalar<long>(_connection, "SELECT count(*) FROM paints"),
+        Scalar<long>(_connection, "SELECT count(*) FROM tags"));
+
     /// <summary>Projects, kits, paints and owned paints, for the welcome and the starting points.</summary>
     public LibraryHoldings Holdings() => new(
         Scalar<long>(_connection, "SELECT count(*) FROM projects"),

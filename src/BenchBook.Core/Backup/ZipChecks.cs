@@ -92,10 +92,19 @@ internal static class ZipChecks
     public static void Extract(ZipArchiveEntry entry, BackupFile file, string destination, Func<string, Exception> damaged)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write);
+        Copy(entry, file, output, damaged);
+    }
+
+    /// <summary>Checks one file's size and hash against the manifest without unpacking it.</summary>
+    public static void Check(ZipArchiveEntry entry, BackupFile file, Func<string, Exception> damaged) =>
+        Copy(entry, file, Stream.Null, damaged);
+
+    private static void Copy(ZipArchiveEntry entry, BackupFile file, Stream output, Func<string, Exception> damaged)
+    {
         try
         {
             using var input = entry.Open();
-            using var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write);
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             var buffer = new byte[81920];
             long total = 0;

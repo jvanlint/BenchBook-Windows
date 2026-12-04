@@ -18,6 +18,12 @@ public abstract record RestoreOutcome
     public sealed record Restored(DateTimeOffset BackupDate, string? PreviousLibrary) : RestoreOutcome;
 
     public sealed record Failed(string Message) : RestoreOutcome;
+
+    /// <summary>The library was deleted and a new, empty one opened (Delete Library).</summary>
+    public sealed record Deleted : RestoreOutcome;
+
+    /// <summary>Deleting the library didn't happen, or was undone; the library is as it was.</summary>
+    public sealed record DeleteFailed(string Message) : RestoreOutcome;
 }
 
 /// <summary>
@@ -74,21 +80,7 @@ public static class LibraryRestore
 
         using (archive)
         {
-            var entries = ZipChecks.Files(archive, () => BackupException.NotABackup());
-            if (!entries.TryGetValue(BackupWriter.ManifestName, out var manifestEntry)) throw BackupException.NotABackup();
-            var manifest = ReadManifest(manifestEntry);
-
-            // The files must be exactly the ones the manifest lists.
-            var listed = new Dictionary<string, BackupFile>(StringComparer.OrdinalIgnoreCase);
-            foreach (var file in manifest.Files)
-            {
-                if (!ZipChecks.IsFilePath(file.Path) || file.Size < 0 || !ZipChecks.IsSha256(file.Sha256) || !listed.TryAdd(file.Path, file))
-                    throw BackupException.NotABackup();
-            }
-            if (!listed.ContainsKey(BackupWriter.LibraryJsonName)) throw BackupException.NotABackup();
-            foreach (var name in entries.Keys)
-                if (name != BackupWriter.ManifestName && !listed.ContainsKey(name)) throw BackupException.Damaged(name);
-
+            var (manifest, entries, listed) = CheckedEntries(archive);
             foreach (var file in manifest.Files)
             {
                 cancellation.ThrowIfCancellationRequested();
@@ -118,6 +110,56 @@ public static class LibraryRestore
             }
             return new PreparedRestore(manifest, schemaIsNewer);
         }
+    }
+
+    /// <summary>
+    /// Reads a backup back and checks every file against its manifest, as the
+    /// first step of a restore does, without unpacking it or building a store.
+    /// Delete Library uses it to check the backup it just made. Throws a
+    /// <see cref="BackupException"/> saying what's wrong.
+    /// </summary>
+    public static BackupManifest Verify(string archivePath, CancellationToken cancellation = default)
+    {
+        using var stream = OpenBackup(archivePath);
+        ZipArchive archive;
+        try
+        {
+            archive = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+        }
+        catch (InvalidDataException error)
+        {
+            throw BackupException.NotABackup(error);
+        }
+        using (archive)
+        {
+            var (manifest, entries, _) = CheckedEntries(archive);
+            foreach (var file in manifest.Files)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                if (!entries.TryGetValue(file.Path, out var entry)) throw BackupException.Damaged(file.Path);
+                ZipChecks.Check(entry, file, BackupException.Damaged);
+            }
+            return manifest;
+        }
+    }
+
+    /// <summary>The manifest and the archive's files, which must be exactly the ones the manifest lists.</summary>
+    private static (BackupManifest Manifest, Dictionary<string, ZipArchiveEntry> Entries, Dictionary<string, BackupFile> Listed) CheckedEntries(ZipArchive archive)
+    {
+        var entries = ZipChecks.Files(archive, () => BackupException.NotABackup());
+        if (!entries.TryGetValue(BackupWriter.ManifestName, out var manifestEntry)) throw BackupException.NotABackup();
+        var manifest = ReadManifest(manifestEntry);
+
+        var listed = new Dictionary<string, BackupFile>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in manifest.Files)
+        {
+            if (!ZipChecks.IsFilePath(file.Path) || file.Size < 0 || !ZipChecks.IsSha256(file.Sha256) || !listed.TryAdd(file.Path, file))
+                throw BackupException.NotABackup();
+        }
+        if (!listed.ContainsKey(BackupWriter.LibraryJsonName)) throw BackupException.NotABackup();
+        foreach (var name in entries.Keys)
+            if (name != BackupWriter.ManifestName && !listed.ContainsKey(name)) throw BackupException.Damaged(name);
+        return (manifest, entries, listed);
     }
 
     private static FileStream OpenBackup(string archivePath)

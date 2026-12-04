@@ -934,6 +934,16 @@ public sealed partial class MainWindow : Window
                 dialog.Content = Wrapped(failed.Message);
                 await dialog.ShowAsync();
                 break;
+            case RestoreOutcome.Deleted:
+                dialog.Title = "Library Deleted";
+                dialog.Content = Wrapped("BenchBook has started again with a new, empty library. Your backups, and any libraries kept from earlier restores, haven't been touched.");
+                await dialog.ShowAsync();
+                break;
+            case RestoreOutcome.DeleteFailed failed:
+                dialog.Title = "Couldn't Delete Library";
+                dialog.Content = Wrapped(failed.Message);
+                await dialog.ShowAsync();
+                break;
         }
     }
 

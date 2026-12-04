@@ -204,6 +204,58 @@ public sealed partial class SettingsViewModel : ObservableObject
         return message;
     }
 
+    // MARK: Delete Library
+
+    /// <summary>What Delete Library would remove, and the space its files take.</summary>
+    public async Task<(LibraryContents Contents, long Bytes)> DeletionDetailsAsync()
+    {
+        var contents = await _services.WithStoreAsync(s => s.Contents());
+        var usage = await Task.Run(() => LibraryMaintenance.MeasureUsage(_services.Location));
+        return (contents, usage.Total);
+    }
+
+    /// <summary>The "Delete Your Library?" warning, one item per line (screens.md, "Settings").</summary>
+    public string DeletionWarning(LibraryContents contents, long bytes)
+    {
+        var lines = contents.Lines();
+        if (bytes > 0) lines.Add($"{Shell.FormatBytes(bytes)} of saved files");
+        var removes = lines.Count == 0
+            ? "This removes everything in your library."
+            : "This removes:\n" + string.Join("\n", lines.Select(l => "• " + l));
+        var backup = _services.Settings.LastBackup is { } date ? $"Last backed up {Words.DateAndTime(date)}." : "Not backed up yet.";
+        return removes + "\n\nBenchBook then quits and reopens with a new, empty library. Your backups, and libraries kept from earlier restores, aren't touched.\n\n"
+            + backup + " This can't be undone.";
+    }
+
+    /// <summary>The second warning, for Delete Without Backup.</summary>
+    public string NoBackupWarning() => _services.Settings.LastBackup is { } date
+        ? $"Anything added or changed since your last backup, on {Words.DateAndTime(date)}, will be gone for good."
+        : "There's no backup of this library, so everything in it will be gone for good.";
+
+    /// <summary>Backs up for Delete Library, then checks the backup. Returns why it didn't work, or null.</summary>
+    public async Task<string?> BackUpBeforeDeletingAsync(string destination, IProgress<double> progress, Action checking)
+    {
+        try
+        {
+            var version = AppVersion();
+            var manifest = await _services.WithStoreAsync(s => BackupWriter.BackUp(s, _services.Location, destination, version, progress));
+            _services.Settings.LastBackup = manifest.CreatedAt;
+            SettingsError = _services.SaveSettings();
+            UpdateLastBackupText();
+            checking();
+            await Task.Run(() => LibraryRestore.Verify(destination));
+            return null;
+        }
+        catch (Exception error) when (error is BackupException or IOException or UnauthorizedAccessException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            return error.Message;
+        }
+    }
+
+    public void ScheduleDeletion() => LibraryDeletion.Schedule(_services.Location, Environment.ProcessId);
+
+    public void CancelDeletion() => LibraryDeletion.Cancel(_services.Location);
+
     public void ScheduleRestore(PreparedRestore prepared) =>
         LibraryRestore.Schedule(_services.Location, prepared.Manifest, Environment.ProcessId);
 

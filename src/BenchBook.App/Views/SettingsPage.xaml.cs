@@ -137,6 +137,111 @@ public sealed partial class SettingsPage : Page
         await ShowError($"BenchBook couldn't reopen itself ({failure}). Close BenchBook and open it again to finish restoring.");
     }
 
+    // MARK: Delete Library
+
+    private async void DeleteLibrary_Click(object sender, RoutedEventArgs e)
+    {
+        var (contents, bytes) = await ViewModel.DeletionDetailsAsync();
+        var warning = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "Delete Your Library?",
+            Content = new ScrollViewer { Content = new TextBlock { Text = ViewModel.DeletionWarning(contents, bytes), TextWrapping = TextWrapping.Wrap } },
+            PrimaryButtonText = "Back Up and Delete…",
+            SecondaryButtonText = "Delete Without Backup",
+            CloseButtonText = "Cancel",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+        switch (await warning.ShowAsync())
+        {
+            case ContentDialogResult.Primary:
+                await BackUpAndDelete();
+                break;
+            case ContentDialogResult.Secondary:
+                var confirm = new ContentDialog
+                {
+                    XamlRoot = XamlRoot,
+                    Title = "Delete Without a Backup?",
+                    Content = new TextBlock { Text = ViewModel.NoBackupWarning(), TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = "Delete Library",
+                    CloseButtonText = "Cancel",
+                    DefaultButton = ContentDialogButton.Close,
+                };
+                if (await confirm.ShowAsync() == ContentDialogResult.Primary) await DeleteAndReopen(null);
+                break;
+        }
+    }
+
+    /// <summary>Asks where to save, backs up, checks the backup, and deletes only if that all worked.</summary>
+    private async Task BackUpAndDelete()
+    {
+        var picker = new FileSavePicker(WindowId)
+        {
+            SuggestedFileName = Path.GetFileNameWithoutExtension(BackupWriter.SuggestedFileName(DateTime.Now)),
+            DefaultFileExtension = ".benchbookbackup",
+        };
+        picker.FileTypeChoices.Add("BenchBook Backup", [".benchbookbackup"]);
+        var result = await picker.PickSaveFileAsync();
+        if (result is null) return;
+
+        var status = new TextBlock { Text = "Backing up…" };
+        var bar = new ProgressBar { Maximum = 100, Width = 360 };
+        var panel = new StackPanel { Spacing = 8 };
+        panel.Children.Add(status);
+        panel.Children.Add(bar);
+        var working = new ContentDialog { XamlRoot = XamlRoot, Title = "Deleting Library", Content = panel };
+        var canClose = false;
+        working.Closing += (_, args) => { if (!canClose) args.Cancel = true; };
+        _ = working.ShowAsync();
+
+        var error = await ViewModel.BackUpBeforeDeletingAsync(result.Path, new Progress<double>(v => bar.Value = v * 100), () =>
+        {
+            status.Text = "Checking the backup…";
+            bar.IsIndeterminate = true;
+        });
+        if (error is not null)
+        {
+            canClose = true;
+            working.Hide();
+            await ShowMessage("Couldn't Delete Library", $"The backup didn't finish, so your library hasn't been deleted. {error}");
+            return;
+        }
+        status.Text = "Reopening BenchBook…";
+        await DeleteAndReopen(() => { canClose = true; working.Hide(); });
+    }
+
+    /// <summary>Schedules the deletion, closes the store and restarts, so the next launch finishes it.</summary>
+    private async Task DeleteAndReopen(Action? closeProgress)
+    {
+        try
+        {
+            ViewModel.ScheduleDeletion();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            closeProgress?.Invoke();
+            await ShowMessage("Couldn't Delete Library", $"Your library hasn't been changed. {error.Message}");
+            return;
+        }
+        // Close the store so its files can be moved, then reopen to finish.
+        ViewModel.Services.Dispose();
+        var failure = AppInstance.Restart("");
+        closeProgress?.Invoke();
+        await ShowError($"BenchBook couldn't reopen itself ({failure}). Close BenchBook and open it again to finish deleting your library.");
+    }
+
+    private async Task ShowMessage(string title, string message)
+    {
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = title,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
+            CloseButtonText = "OK",
+        };
+        await dialog.ShowAsync();
+    }
+
     // MARK: Earlier libraries
 
     private void ShowPrevious_Click(object sender, RoutedEventArgs e)

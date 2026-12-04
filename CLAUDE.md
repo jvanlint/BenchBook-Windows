@@ -220,8 +220,20 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   Lists… is first in the Paints screen's Import menu and empty state, with
   the Start with a Paint List tip, which the welcome's paint step counts as
   seen.
+- **Done:** Delete Library (#5, BenchBook#52; `Core\Backup\LibraryDeletion.cs`,
+  Settings › Library). Back Up and Delete… writes a backup, then
+  `LibraryRestore.Verify` reads it back and checks every file's size and
+  hash without unpacking it. `BenchBook Delete.json` schedules it; at the
+  next launch, after a pending restore, the store and `Library` folder move
+  into `BenchBook Deleted` and an empty store made in `BenchBook New` moves
+  in. Every move is undone if one fails, and an existing `BenchBook Deleted`
+  stops it. If the new store won't open, `PutBack` restores the old one and
+  moves what was in the way into `BenchBook Not Opened …`. `BenchBook
+  Deleted` is removed only after the new store opens at that launch.
+  Settings.json, backups and `BenchBook Before Restore …` folders stay.
+  Windows' wait for the old process already really waits
+  (`Process.WaitForExit`), so the Mac's restore bug doesn't apply here.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
-  Delete Library (#5), from Mac 1.5.0.
 
 ## Releasing
 

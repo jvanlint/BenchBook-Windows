@@ -137,6 +137,18 @@ public partial class App : Application
             outcome = new RestoreOutcome.Failed($"The backup couldn't be restored, so your library hasn't been changed. {error.Message}");
         }
 
+        // So is a deletion: the library is moved aside and a new, empty store put in its place.
+        RestoreOutcome? deletion;
+        try
+        {
+            deletion = LibraryDeletion.FinishPending(location, WaitForExit);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            deletion = new RestoreOutcome.DeleteFailed($"Your library couldn't be deleted, so it hasn't been changed. {error.Message}");
+        }
+        outcome ??= deletion;
+
         LibraryStore store;
         try
         {
@@ -144,10 +156,21 @@ public partial class App : Application
         }
         catch (StoreOpenException error)
         {
-            _window = new LibraryErrorWindow(location, error.Message);
-            _window.Activate();
-            return;
+            // A new, empty library that won't open gives way to the one it replaced.
+            if (deletion is RestoreOutcome.Deleted && PutBackDeletedLibrary(location) is { } restored)
+            {
+                store = restored;
+                outcome = new RestoreOutcome.DeleteFailed($"BenchBook couldn't open a new, empty library, so your library has been put back as it was. {error.Message}");
+            }
+            else
+            {
+                _window = new LibraryErrorWindow(location, error.Message);
+                _window.Activate();
+                return;
+            }
         }
+        // The new library has opened, so the old one can go, at this launch only.
+        if (outcome is RestoreOutcome.Deleted) _ = Task.Run(() => LibraryDeletion.RemoveDeleted(location));
 
         // What the last update left is removed; a failure is reported once the window shows.
         UpdateResult? update;
@@ -181,6 +204,21 @@ public partial class App : Application
         // Links that have never had their details fetched get them when BenchBook opens.
         var services = Services;
         _ = Task.Run(() => services.FetchLinkDetails(services.Links.Missing()));
+    }
+
+    /// <summary>Puts a library deleted at this launch back, and opens it. Null if that didn't work either.</summary>
+    private static LibraryStore? PutBackDeletedLibrary(LibraryLocation location)
+    {
+        try
+        {
+            LibraryDeletion.PutBack(location, DateTime.Now);
+            return LibraryStore.Open(location.StorePath);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or StoreOpenException)
+        {
+            LogError(error);
+            return null;
+        }
     }
 
     private void InstallUpdate(string planPath)

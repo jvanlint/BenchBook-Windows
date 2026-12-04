@@ -168,6 +168,22 @@
                     </Grid>
                 </Border>
 
+                <Border Style="{StaticResource CardStyle}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                            <TextBlock Text="Delete this library" />
+                            <TextBlock Style="{StaticResource CardDescriptionStyle}"
+                                       Text="Removes every project, kit, paint, tag and saved file, then reopens BenchBook with a new, empty library. You can back it up first." />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Delete Library…" Click="DeleteLibrary_Click" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
+                                Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
+                    </Grid>
+                </Border>
+
                 <TextBlock Text="{x:Bind ViewModel.MaintenanceStatus, Mode=OneWay}" Style="{StaticResource CardDescriptionStyle}" Margin="2,4,0,0" />
             </StackPanel>
 
