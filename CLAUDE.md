@@ -103,7 +103,8 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
   (`App.Location`). Use it to try a change on a new or test library: a
   build with a new migration step would otherwise upgrade the user's real
   library, which older releases then refuse. A new folder starts empty, so
-  the welcome shows.
+  the welcome shows. `-BenchBookPaintListsURL <address or file>` reads
+  another paint lists manifest, as the spec allows for Debug builds.
 - The store's tables mirror `library.json`, with camelCase column names taken
   from the record properties (`Store\TableMap.cs`). Schema changes are new
   numbered steps in `Store\Migrations.cs`; never edit a released step.
@@ -203,17 +204,24 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
 - **Done:** getting started (#4, BenchBook#51; `Core\Library\Onboarding.cs`,
   `Views\WelcomeDialog.cs`, `Views\TipViews.cs`). The welcome is decided once
   (`Settings.WelcomeOffered`), shows at launch for an empty library and from
-  Settings › About. It has Welcome, Already on Scalemates? and You're
-  Ready; the paint lists step comes with #6. A dialog can't open over it, so
-  an import's Details… and failures show inside the step. Get Started
+  Settings › About. It has Welcome, Which Paints Do You Use?, Already on
+  Scalemates? and You're Ready. A dialog can't open over it, so an import's
+  Details… and failures show inside the step. Get Started
   replaces No Projects while there are no projects, kits or paints. Tips are
   TeachingTips, recorded in `Settings.TipsSeen` only when the user closes
   them: Add Research and Tag Your References above the References grid, one
   at a time; Describe What You See at Draw Box; Paints to Buy at "N to buy".
-  The Safari tip waits for the browser extension; Start with a Paint List
-  comes with #6.
+  The Safari tip waits for the browser extension.
+- **Done:** paint lists (#6, BenchBook#53; `Core\Paints\PaintLists.cs`,
+  `Views\PaintListChooser.cs`, `Views\AddPaintListsDialog.cs`). The manifest
+  and lists come from the website when needed. Adding uses the paint CSV
+  importer with `PaintCsvOptions` (only the ticked ranges; paints already in
+  the catalogue left as they are), all lists in one transaction. Add Paint
+  Lists… is first in the Paints screen's Import menu and empty state, with
+  the Start with a Paint List tip, which the welcome's paint step counts as
+  seen.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
-  Paint lists (#6) and Delete Library (#5), from Mac 1.5.0.
+  Delete Library (#5), from Mac 1.5.0.
 
 ## Releasing
 

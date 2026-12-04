@@ -40,6 +40,31 @@ public partial class App : Application
     /// </summary>
     public static LibraryLocation Location { get; } = ChooseLocation();
 
+    /// <summary>
+    /// The website's paint lists manifest. A Debug build started with
+    /// <c>-BenchBookPaintListsURL &lt;address or file&gt;</c> reads another one
+    /// (behaviour.md, "Paint lists").
+    /// </summary>
+    public static Uri PaintListsUrl { get; } = ChoosePaintListsUrl();
+
+    /// <summary>Fetches the paint lists: HTTPS only, from the manifest's own host. Debug builds can also read files.</summary>
+#if DEBUG
+    public static BenchBook.Core.Paints.PaintLists.Fetch PaintListFetch { get; } = BenchBook.Core.Paints.PaintLists.WebFetch(allowFiles: true);
+#else
+    public static BenchBook.Core.Paints.PaintLists.Fetch PaintListFetch { get; } = BenchBook.Core.Paints.PaintLists.WebFetch();
+#endif
+
+    private static Uri ChoosePaintListsUrl()
+    {
+#if DEBUG
+        var arguments = Environment.GetCommandLineArgs();
+        var index = Array.IndexOf(arguments, "-BenchBookPaintListsURL");
+        if (index >= 0 && index + 1 < arguments.Length && Uri.TryCreate(arguments[index + 1], UriKind.Absolute, out var url))
+            return url;
+#endif
+        return BenchBook.Core.Paints.PaintLists.DefaultManifestUrl;
+    }
+
     private static LibraryLocation ChooseLocation()
     {
 #if DEBUG

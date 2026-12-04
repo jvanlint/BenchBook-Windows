@@ -34,6 +34,7 @@ internal sealed partial class PaintsPage : Page
     private string? _typeKey;
     private string _sortKey = "brand";
     private bool _ascending = true;
+    private readonly TeachingTip _tip;
 
     public PaintsPage(AppServices services, string? selectPaintId = null)
     {
@@ -51,6 +52,9 @@ internal sealed partial class PaintsPage : Page
         };
 
         var importMenu = new MenuFlyout();
+        var addLists = new MenuFlyoutItem { Text = "Add Paint Lists…" };
+        addLists.Click += async (_, _) => await AddPaintLists();
+        importMenu.Items.Add(addLists);
         var importCsv = new MenuFlyoutItem { Text = "Import CSV…" };
         importCsv.Click += async (_, _) => await Import();
         var importScalemates = new MenuFlyoutItem { Text = "Import from Scalemates…" };
@@ -58,7 +62,7 @@ internal sealed partial class PaintsPage : Page
         importMenu.Items.Add(importCsv);
         importMenu.Items.Add(importScalemates);
         var import = new AppBarButton { Label = "Import", Icon = new FontIcon { Glyph = "\uE8B5" }, Flyout = importMenu };
-        ToolTipService.SetToolTip(import, "Import paints from a CSV file, or mark the paints in a Scalemates stash export as owned");
+        ToolTipService.SetToolTip(import, "Add BenchBook's paint lists, import paints from a CSV file, or mark the paints in a Scalemates stash export as owned");
         var export = new AppBarButton { Label = "Export CSV…", Icon = new FontIcon { Glyph = "\uEDE1" } };
         ToolTipService.SetToolTip(export, "Save the catalogue as a CSV file that another BenchBook can import");
         export.Click += async (_, _) => await Export();
@@ -105,8 +109,14 @@ internal sealed partial class PaintsPage : Page
         root.Children.Add(_list);
         Grid.SetRow(_empty, 3);
         root.Children.Add(_empty);
+        // Start with a Paint List, above the table, once.
+        _tip = TipViews.Create(services);
+        TipViews.SetAction(_tip, "Add Paint Lists…", () => _ = AddPaintLists());
+        root.Children.Add(_tip);
+        Unloaded += (_, _) => TipViews.Hide(_tip);
         Content = root;
         Load(selectPaintId);
+        TipViews.Show(services, _tip, BenchBook.Core.Onboarding.Tips.PaintLists, filters, TeachingTipPlacementMode.Bottom);
     }
 
     // MARK: Loading
@@ -254,7 +264,7 @@ internal sealed partial class PaintsPage : Page
         if (_paints.Count == 0)
         {
             title = "No Paints";
-            message = "Add the paints you use, import a CSV file with Brand, Range, Code, Name, Standard, Type, Colour and Owned columns, or import your paint stash from Scalemates.";
+            message = "Add the ranges you use from BenchBook's paint lists, import your paint stash from Scalemates, or add paints yourself.";
         }
         else if (_ownedOnly.IsChecked == true && _brandKey is null && _rangeKey is null && _typeKey is null)
         {
@@ -277,15 +287,18 @@ internal sealed partial class PaintsPage : Page
         else if (_paints.Count == 0)
         {
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-            var add = new Button { Content = "Add Paint" };
-            add.Click += async (_, _) => await Edit(null);
-            var csv = new Button { Content = "Import CSV…" };
-            csv.Click += async (_, _) => await Import();
+            var lists = new Button { Content = "Add Paint Lists…", Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+            lists.Click += async (_, _) => await AddPaintLists();
             var scalemates = new Button { Content = "Import from Scalemates…" };
             scalemates.Click += async (_, _) => await ImportScalemates();
-            buttons.Children.Add(add);
-            buttons.Children.Add(csv);
+            var csv = new Button { Content = "Import CSV…" };
+            csv.Click += async (_, _) => await Import();
+            var add = new Button { Content = "Add Paint" };
+            add.Click += async (_, _) => await Edit(null);
+            buttons.Children.Add(lists);
             buttons.Children.Add(scalemates);
+            buttons.Children.Add(csv);
+            buttons.Children.Add(add);
             _empty.Children.Add(buttons);
         }
     }
@@ -440,6 +453,16 @@ internal sealed partial class PaintsPage : Page
         lines.AddRange(summary.Problems.Take(10));
         if (summary.Problems.Count > 10) lines.Add($"…and {summary.Problems.Count - 10:N0} more problems.");
         await ReferenceActions.Message(XamlRoot, "Imported Paints", string.Join("\n", lines));
+    }
+
+    /// <summary>Add Paint Lists…: adds ranges from the website's lists, then says what was added.</summary>
+    private async Task AddPaintLists()
+    {
+        var dialog = new AddPaintListsDialog(_services) { XamlRoot = XamlRoot };
+        await dialog.ShowAsync();
+        if (dialog.Summary is not { } summary) return;
+        Changed();
+        await ReferenceActions.Message(XamlRoot, "Added Paints", summary.Message);
     }
 
     /// <summary>Import from Scalemates…: marks the paints in a Scalemates stash export owned, adding any the catalogue doesn't have.</summary>

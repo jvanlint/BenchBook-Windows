@@ -50,6 +50,8 @@ public static class Onboarding
         public const string TagReferences = "tagReferences";
         public const string DrawBox = "drawBox";
         public const string PaintsToBuy = "paintsToBuy";
+        /// <summary>Also counts as seen once the welcome's paint step has been shown.</summary>
+        public const string PaintLists = "paintLists";
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Text;
 using BenchBook.Core.Model;
 using BenchBook.Core.Store;
+using Microsoft.Data.Sqlite;
 
 namespace BenchBook.Core.Paints;
 
@@ -68,6 +69,11 @@ public sealed record PaintImportSummary(int Added, int Updated, int UpToDate, in
 
 public sealed class PaintImportException(string message) : Exception(message);
 
+/// <summary>How a paint list import differs from importing a user's file.</summary>
+/// <param name="Ranges">Only rows in these ranges, folded as <see cref="PaintIdentity.Words"/>. Null is every row.</param>
+/// <param name="KeepsExisting">Leaves paints already in the catalogue exactly as they are, counting them as up to date.</param>
+public sealed record PaintCsvOptions(IReadOnlySet<string>? Ranges = null, bool KeepsExisting = false);
+
 /// <summary>
 /// Imports paints from a CSV file with a header row (behaviour.md, "Paint CSV",
 /// and PaintCSVImporter.swift). A row for a paint already in the catalogue
@@ -106,6 +112,15 @@ public static class PaintCsvImporter
 
     public static PaintImportSummary Import(LibraryStore store, string text)
     {
+        // One transaction for the whole file: it all imports, or nothing does.
+        PaintImportSummary? summary = null;
+        store.RunInTransaction(transaction => summary = Import(store, text, new PaintCsvOptions(), transaction));
+        return summary!;
+    }
+
+    /// <summary>Imports inside a transaction the caller runs, so several files can save at once.</summary>
+    public static PaintImportSummary Import(LibraryStore store, string text, PaintCsvOptions options, SqliteTransaction transaction)
+    {
         var rows = CsvParser.Parse(text);
         if (rows.Count == 0) throw new PaintImportException("The file has no rows to import.");
 
@@ -128,84 +143,86 @@ public static class PaintCsvImporter
         var problems = new List<string>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        // One transaction for the whole file: it all imports, or nothing does.
-        store.RunInTransaction(transaction =>
+        foreach (var (line, fields) in rows.Skip(1))
         {
-            foreach (var (line, fields) in rows.Skip(1))
+            string Cell(int index) => index < fields.Count ? fields[index].Trim() : "";
+            string Value(Column column) => columns.TryGetValue(column, out var index) ? Cell(index) : "";
+
+            var identity = new PaintDraft { Brand = Value(Column.Brand), Range = Value(Column.Range), Code = Value(Column.Code) };
+            if (options.Ranges is { } ranges && !ranges.Contains(PaintIdentity.Words(identity.Range))) continue;
+            if (identity.MissingRequiredField)
             {
-                string Cell(int index) => index < fields.Count ? fields[index].Trim() : "";
-                string Value(Column column) => columns.TryGetValue(column, out var index) ? Cell(index) : "";
-
-                var identity = new PaintDraft { Brand = Value(Column.Brand), Range = Value(Column.Range), Code = Value(Column.Code) };
-                if (identity.MissingRequiredField)
-                {
-                    problems.Add($"Line {line}: a paint needs a brand and a code.");
-                    continue;
-                }
-                var key = identity.IdentityKey;
-                if (!seen.Add(key))
-                {
-                    repeated++;
-                    continue;
-                }
-                // Mixes have their own keys, so they're never matched.
-                var existing = store.PaintWithKey(key, transaction);
-                var before = existing is null ? null : PaintDraft.From(existing, store.IsOwned(existing.Id, transaction));
-                // Blank cells keep what's there: the paint's values, or a new paint's empty ones.
-                var draft = before ?? identity;
-                if (Value(Column.Name) is { Length: > 0 } name) draft = draft with { Name = name };
-                if (Value(Column.Notes) is { Length: > 0 } notes) draft = draft with { Notes = notes };
-
-                var systemText = systemIndex is { } si ? Cell(si) : "";
-                var standardText = string.Join(" / ", standards
-                    .Select(s => (s.Prefix, Text: Cell(s.Index)))
-                    .Where(s => s.Text.Length > 0)
-                    .Select(s => s.Prefix is not null && char.IsDigit(s.Text[0]) ? $"{s.Prefix} {s.Text}" : s.Text));
-                var standard = systemText.Length > 0 ? StandardFromColumns(systemText, Value(Column.StandardCode)) : PaintStandardParser.Parse(standardText);
-                if (standard is not null) draft = draft with { StandardSystem = standard.SystemRaw, StandardCode = standard.Code };
-
-                if (Value(Column.Match) is { Length: > 0 } matchText && draft.StandardSystem.Length > 0)
-                {
-                    if (PaintMatch.FromText(matchText) is { } match) draft = draft with { Match = match.Raw };
-                    else problems.Add($"Line {line}: “{matchText}” isn't No match, Closest match or Exact match, so no match was set.");
-                }
-                if (Value(Column.Type) is { Length: > 0 } typeText)
-                {
-                    if (PaintType.FromText(typeText) is { } type) draft = draft with { Type = type.Raw };
-                    else problems.Add($"Line {line}: “{typeText}” isn't a paint type BenchBook knows, so no type was set.");
-                }
-                if (Value(Column.Owned) is { Length: > 0 } ownedText)
-                {
-                    var owned = ownedText.ToLowerInvariant();
-                    if (Yes.Contains(owned)) draft = draft with { IsOwned = true };
-                    else if (No.Contains(owned)) draft = draft with { IsOwned = false };
-                    else problems.Add($"Line {line}: “{ownedText}” isn't yes or no, so ownership wasn't changed.");
-                }
-                if (Value(Column.Swatch) is { Length: > 0 } swatch)
-                {
-                    if (Swatch.Normalize(swatch) is { } hex) draft = draft with { SwatchHex = hex };
-                    else problems.Add($"Line {line}: “{swatch}” isn't a colour like #4A5A6B, so no swatch was set.");
-                }
-
-                if (existing is not null)
-                {
-                    if (draft == before)
-                    {
-                        upToDate++;
-                        continue;
-                    }
-                    PaintService.Apply(draft, existing);
-                    existing.UpdatedAt = IsoDate.Now();
-                    store.UpdatePaint(existing, draft.IsOwned, transaction);
-                    updated++;
-                    continue;
-                }
-                var paint = PaintService.New();
-                PaintService.Apply(draft, paint);
-                store.InsertPaint(paint, draft.IsOwned, transaction);
-                added++;
+                problems.Add($"Line {line}: a paint needs a brand and a code.");
+                continue;
             }
-        });
+            var key = identity.IdentityKey;
+            if (!seen.Add(key))
+            {
+                repeated++;
+                continue;
+            }
+            // Mixes have their own keys, so they're never matched.
+            var existing = store.PaintWithKey(key, transaction);
+            if (existing is not null && options.KeepsExisting)
+            {
+                upToDate++;
+                continue;
+            }
+            var before = existing is null ? null : PaintDraft.From(existing, store.IsOwned(existing.Id, transaction));
+            // Blank cells keep what's there: the paint's values, or a new paint's empty ones.
+            var draft = before ?? identity;
+            if (Value(Column.Name) is { Length: > 0 } name) draft = draft with { Name = name };
+            if (Value(Column.Notes) is { Length: > 0 } notes) draft = draft with { Notes = notes };
+
+            var systemText = systemIndex is { } si ? Cell(si) : "";
+            var standardText = string.Join(" / ", standards
+                .Select(s => (s.Prefix, Text: Cell(s.Index)))
+                .Where(s => s.Text.Length > 0)
+                .Select(s => s.Prefix is not null && char.IsDigit(s.Text[0]) ? $"{s.Prefix} {s.Text}" : s.Text));
+            var standard = systemText.Length > 0 ? StandardFromColumns(systemText, Value(Column.StandardCode)) : PaintStandardParser.Parse(standardText);
+            if (standard is not null) draft = draft with { StandardSystem = standard.SystemRaw, StandardCode = standard.Code };
+
+            if (Value(Column.Match) is { Length: > 0 } matchText && draft.StandardSystem.Length > 0)
+            {
+                if (PaintMatch.FromText(matchText) is { } match) draft = draft with { Match = match.Raw };
+                else problems.Add($"Line {line}: “{matchText}” isn't No match, Closest match or Exact match, so no match was set.");
+            }
+            if (Value(Column.Type) is { Length: > 0 } typeText)
+            {
+                if (PaintType.FromText(typeText) is { } type) draft = draft with { Type = type.Raw };
+                else problems.Add($"Line {line}: “{typeText}” isn't a paint type BenchBook knows, so no type was set.");
+            }
+            if (Value(Column.Owned) is { Length: > 0 } ownedText)
+            {
+                var owned = ownedText.ToLowerInvariant();
+                if (Yes.Contains(owned)) draft = draft with { IsOwned = true };
+                else if (No.Contains(owned)) draft = draft with { IsOwned = false };
+                else problems.Add($"Line {line}: “{ownedText}” isn't yes or no, so ownership wasn't changed.");
+            }
+            if (Value(Column.Swatch) is { Length: > 0 } swatch)
+            {
+                if (Swatch.Normalize(swatch) is { } hex) draft = draft with { SwatchHex = hex };
+                else problems.Add($"Line {line}: “{swatch}” isn't a colour like #4A5A6B, so no swatch was set.");
+            }
+
+            if (existing is not null)
+            {
+                if (draft == before)
+                {
+                    upToDate++;
+                    continue;
+                }
+                PaintService.Apply(draft, existing);
+                existing.UpdatedAt = IsoDate.Now();
+                store.UpdatePaint(existing, draft.IsOwned, transaction);
+                updated++;
+                continue;
+            }
+            var paint = PaintService.New();
+            PaintService.Apply(draft, paint);
+            store.InsertPaint(paint, draft.IsOwned, transaction);
+            added++;
+        }
         return new PaintImportSummary(added, updated, upToDate, repeated, problems);
     }
 

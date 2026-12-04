@@ -14,12 +14,12 @@ namespace BenchBook.App.Views;
 
 /// <summary>
 /// Shown once for a new, empty library, and from Settings › About: what
-/// BenchBook is for, Scalemates import to fill the library, then what it now
-/// holds (screens.md, "Welcome"). The paint lists step comes with #6.
+/// BenchBook is for, the website's paint lists and Scalemates import to fill
+/// the library, then what it now holds (screens.md, "Welcome").
 /// </summary>
 internal sealed class WelcomeDialog : ContentDialog
 {
-    private enum Step { Welcome, Scalemates, Ready }
+    private enum Step { Welcome, Paints, Scalemates, Ready }
 
     /// <summary>What an import did, shown in its row.</summary>
     private sealed record ImportResult(string Title, string FileName, string Details);
@@ -27,7 +27,11 @@ internal sealed class WelcomeDialog : ContentDialog
     private readonly AppServices _services;
     private readonly ContentPresenter _page = new();
     private readonly Button _back = new() { Content = "Back" };
+    private readonly Button _skip = new() { Content = "Skip" };
     private readonly Button _main = new() { Style = (Style)Application.Current.Resources["AccentButtonStyle"] };
+    /// <summary>Made when the paint step first shows, so the lists are only fetched then.</summary>
+    private PaintListChooser? _chooser;
+    private PaintListSummary? _listsAdded;
     private Step _step = Step.Welcome;
     private ImportResult? _kits;
     private ImportResult? _paints;
@@ -50,10 +54,16 @@ internal sealed class WelcomeDialog : ContentDialog
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         buttons.Children.Add(_back);
-        Grid.SetColumn(_main, 2);
-        buttons.Children.Add(_main);
-        _back.Click += (_, _) => Go(_step - 1);
+        var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        right.Children.Add(_skip);
+        right.Children.Add(_main);
+        Grid.SetColumn(right, 2);
+        buttons.Children.Add(right);
+        _back.Click += (_, _) => { if (!_busy) Go(_step - 1); };
+        _skip.Click += (_, _) => { if (!_busy) Go(Step.Scalemates); };
         _main.Click += (_, _) => Next();
+        // Not while paints are being added.
+        Closing += (_, args) => { if (_busy) args.Cancel = true; };
 
         var root = new Grid { Width = 560, Height = 560 };
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -67,9 +77,9 @@ internal sealed class WelcomeDialog : ContentDialog
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Windows.System.VirtualKey.Enter) return;
-            if (FocusManager.GetFocusedElement(XamlRoot) is ButtonBase) return;
+            if (FocusManager.GetFocusedElement(XamlRoot) is ButtonBase or CheckBox) return;
             e.Handled = true;
-            Next();
+            if (_main.IsEnabled) Next();
         };
         Go(Step.Welcome);
     }
@@ -79,21 +89,47 @@ internal sealed class WelcomeDialog : ContentDialog
         _step = step;
         _failure = null;
         _back.Visibility = step == Step.Welcome ? Visibility.Collapsed : Visibility.Visible;
-        _main.Content = step == Step.Ready ? "Start Using BenchBook" : "Continue";
+        _skip.Visibility = step == Step.Paints ? Visibility.Visible : Visibility.Collapsed;
+        if (step == Step.Paints && _chooser is null)
+        {
+            _chooser = new PaintListChooser(listHeight: 300);
+            _chooser.SelectionChanged += (_, _) => UpdateMain();
+            // Seeing this step stands in for the Start with a Paint List tip.
+            TipViews.MarkSeen(_services, Onboarding.Tips.PaintLists);
+        }
+        UpdateMain();
         Render();
         _main.Focus(FocusState.Programmatic);
+    }
+
+    private void UpdateMain()
+    {
+        if (_step == Step.Paints && _chooser is not null)
+        {
+            var paints = _chooser.ChosenPaints;
+            _main.Content = _busy ? "Adding Paints…" : _chooser.Chosen.Count == 0 ? "Add Paints" : $"Add {paints:N0} {(paints == 1 ? "Paint" : "Paints")}";
+            _main.IsEnabled = !_busy && _chooser.Chosen.Count > 0;
+        }
+        else
+        {
+            _main.Content = _step == Step.Ready ? "Start Using BenchBook" : "Continue";
+            _main.IsEnabled = true;
+        }
+        _back.IsEnabled = _skip.IsEnabled = !_busy;
     }
 
     private void Next()
     {
         if (_busy) return;
-        if (_step == Step.Ready) Hide();
+        if (_step == Step.Paints) _ = AddPaints();
+        else if (_step == Step.Ready) Hide();
         else Go(_step + 1);
     }
 
     private void Render() => _page.Content = _step switch
     {
         Step.Welcome => WelcomePage(),
+        Step.Paints => PaintsPage(),
         Step.Scalemates => ScalematesPage(),
         _ => ReadyPage(),
     };
@@ -110,14 +146,28 @@ internal sealed class WelcomeDialog : ContentDialog
         };
         page.Children.Add(icon);
         page.Children.Add(new TextBlock { Text = "Welcome to BenchBook", Style = ThemeStyle("TitleTextBlockStyle"), HorizontalAlignment = HorizontalAlignment.Center });
-        page.Children.Add(Feature("", "A Project for Each Build",
+        page.Children.Add(Feature("\uE8F1", "A Project for Each Build",
             "Keep a build's references, paint, aftermarket parts and build photos together, from first research to the finished model."));
-        page.Children.Add(Feature("", "Your Stash and Paint Rack",
+        page.Children.Add(Feature("\uE790", "Your Stash and Paint Rack",
             "Catalogue the kits you own and the paints you have. Paints a project needs that you don't own go on the Shopping List."));
-        page.Children.Add(Feature("", "Research from Anywhere",
+        page.Children.Add(Feature("\uE896", "Research from Anywhere",
             "Drag in images, PDFs and links, or save pages from your browser. Draw boxes on images to note what matters."));
-        page.Children.Add(Feature("", "Projects That Travel",
+        page.Children.Add(Feature("\uE72D", "Projects That Travel",
             "Export a project and open it in BenchBook on another PC or on a Mac."));
+        return page;
+    }
+
+    private StackPanel PaintsPage()
+    {
+        var page = Heading("Which Paints Do You Use?",
+            "Tick the ranges on your paint rack. BenchBook adds their paints to your catalogue, with codes, names, colour standards and swatches.");
+        if (_failure is { } failure)
+            page.Children.Add(new InfoBar { Title = failure.Title, Message = failure.Message, Severity = InfoBarSeverity.Error, IsOpen = true, IsClosable = false });
+        else if (_listsAdded is { } added)
+            page.Children.Add(new InfoBar { Title = "Added Paints", Message = added.Message, Severity = InfoBarSeverity.Success, IsOpen = true, IsClosable = false });
+        // The same chooser each time, so its ticks are kept when going Back.
+        if (_chooser!.Parent is Panel previous) previous.Children.Remove(_chooser);
+        page.Children.Add(_chooser);
         return page;
     }
 
@@ -127,9 +177,9 @@ internal sealed class WelcomeDialog : ContentDialog
             "If you keep your stash on Scalemates, export it there as a CSV file and import it here. Kits go into your Kits catalogue. Paints are marked as owned, and added if they're new.");
         if (_failure is { } failure)
             page.Children.Add(new InfoBar { Title = failure.Title, Message = failure.Message, Severity = InfoBarSeverity.Error, IsOpen = true, IsClosable = false });
-        page.Children.Add(ImportRow("", "Kits", _kits, _kitsDetails, "Import Kits…",
+        page.Children.Add(ImportRow("\uE7B8", "Kits", _kits, _kitsDetails, "Import Kits…",
             () => { _kitsDetails = !_kitsDetails; Render(); }, () => ImportKits()));
-        page.Children.Add(ImportRow("", "Paints", _paints, _paintsDetails, "Import Paints…",
+        page.Children.Add(ImportRow("\uE790", "Paints", _paints, _paintsDetails, "Import Paints…",
             () => { _paintsDetails = !_paintsDetails; Render(); }, () => ImportPaints()));
         return page;
     }
@@ -156,6 +206,32 @@ internal sealed class WelcomeDialog : ContentDialog
     }
 
     // MARK: Importing
+
+    /// <summary>Adds the ticked ranges' paints, then goes on to Scalemates. A failure stays on this step.</summary>
+    private async Task AddPaints()
+    {
+        if (_chooser is null || _chooser.Chosen.Count == 0) return;
+        _busy = true;
+        _failure = null;
+        UpdateMain();
+        try
+        {
+            _listsAdded = await PaintLists.Add(_services, _chooser.Chosen, App.PaintListFetch);
+        }
+        catch (Exception error) when (error is PaintListException or PaintImportException or SqliteException or IOException)
+        {
+            _failure = ("Couldn't Add Paints", error.Message);
+            Render();
+            return;
+        }
+        finally
+        {
+            _busy = false;
+            UpdateMain();
+        }
+        Imported();
+        Go(Step.Scalemates);
+    }
 
     private async Task ImportKits()
     {
@@ -232,7 +308,7 @@ internal sealed class WelcomeDialog : ContentDialog
 
         var icon = result is null
             ? new FontIcon { Glyph = glyph, FontSize = 20 }
-            : new FontIcon { Glyph = "", FontSize = 20, Foreground = new SolidColorBrush(Microsoft.UI.Colors.SeaGreen) };
+            : new FontIcon { Glyph = "\uE73E", FontSize = 20, Foreground = new SolidColorBrush(Microsoft.UI.Colors.SeaGreen) };
         icon.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(icon);
 
