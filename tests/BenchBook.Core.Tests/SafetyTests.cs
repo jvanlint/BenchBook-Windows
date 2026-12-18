@@ -166,7 +166,7 @@ public class InboxSafetyTests
 public class CaptureLinkTests
 {
     [Fact]
-    public void ExactlyTheSameLinkIsADuplicateButAnotherTimestampIsNot()
+    public void ExactlyTheSameWebpageLinkIsADuplicate()
     {
         using var library = new TestLibrary();
         using var store = library.OpenStore();
@@ -180,10 +180,8 @@ public class CaptureLinkTests
         Assert.Equal("Already Saved to This Project", ReferenceImporter.Report([again])!.Title);
         // Another project can have it too.
         Assert.IsType<CaptureOutcome.Added>(Assert.Single(importer.Import([new CapturedItem.Link("https://www.example.com/walkaround")], other.Id)));
-
-        Assert.IsType<CaptureOutcome.Added>(Assert.Single(importer.Import([new CapturedItem.Link("https://youtu.be/abc123?t=90")], project.Id)));
-        Assert.IsType<CaptureOutcome.Added>(Assert.Single(importer.Import([new CapturedItem.Link("https://youtu.be/abc123?t=120")], project.Id)));
-        Assert.IsType<CaptureOutcome.Duplicate>(Assert.Single(importer.Import([new CapturedItem.Link("https://youtu.be/abc123?t=120")], project.Id)));
+        // Any difference makes another webpage. Videos are matched by id instead (VideoMomentCaptureTests).
+        Assert.IsType<CaptureOutcome.Added>(Assert.Single(importer.Import([new CapturedItem.Link("https://www.example.com/walkaround?page=2")], project.Id)));
     }
 
     [Fact]

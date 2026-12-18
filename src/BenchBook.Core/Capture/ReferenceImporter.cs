@@ -26,8 +26,21 @@ public abstract record CaptureOutcome
 {
     public sealed record Added(Reference Reference) : CaptureOutcome;
 
-    /// <summary>The same file is already in the project.</summary>
+    /// <summary>The same file, or the same link, is already in the project.</summary>
     public sealed record Duplicate(Reference Existing, string ExistingTitle) : CaptureOutcome;
+
+    /// <summary>
+    /// A timestamped link to a video already in the project: a moment at
+    /// <paramref name="Seconds"/> was added to it, or <paramref name="IsNew"/>
+    /// is false when it already had one there.
+    /// </summary>
+    public sealed record Moment(Reference Video, string VideoTitle, double Seconds, bool IsNew) : CaptureOutcome
+    {
+        /// <summary>"Added a moment at 12:34 to “Title”." or "“Title” already has a moment at 12:34."</summary>
+        public string Message => IsNew
+            ? $"Added a moment at {VideoLink.Format(Seconds)} to “{VideoTitle}”."
+            : $"“{VideoTitle}” already has a moment at {VideoLink.Format(Seconds)}.";
+    }
 
     public sealed record Failed(CapturedItem Item, string Message) : CaptureOutcome;
 }
@@ -122,14 +135,20 @@ public sealed class ReferenceImporter(IStoreAccess store, LibraryLocation locati
     private CaptureOutcome ImportLink(CapturedItem.Link item, string projectId, IReadOnlyList<string> tags, string? note)
     {
         if (!IsWebLink(item.Url, out var url)) throw CaptureException.InvalidLink(item.Url);
-        // A project holds each link once: exactly the same address is a duplicate.
-        // Any difference, such as another timestamp, is another link.
+        var video = VideoLink.Parse(url);
+        // A video already in the project, whatever form its address takes: a
+        // timestamp adds a moment to it; without one it's a duplicate.
+        if (video is not null && store.With(s => ExistingVideo(s.ProjectReferences(projectId), video, url)) is { } saved)
+        {
+            if (video.StartSeconds is not { } at) return new CaptureOutcome.Duplicate(saved.Reference, ReferenceText.FallbackTitle(saved));
+            return AddMoment(saved, at, tags, note);
+        }
+        // A project holds each webpage once: exactly the same address is a duplicate.
         if (store.With(s => s.ReferenceWithLink(projectId, url.AbsoluteUri)) is { } existing)
         {
             var entry = store.With(s => s.ReferenceEntries([existing.Id])).Single();
             return new CaptureOutcome.Duplicate(existing, ReferenceText.FallbackTitle(entry));
         }
-        var video = VideoLink.Parse(url);
         var now = IsoDate.Now();
         var reference = NewReference(projectId, video is null ? ReferenceKind.Webpage : ReferenceKind.VideoLink, now);
         reference.Title = Trimmed(item.Title);
@@ -140,6 +159,36 @@ public sealed class ReferenceImporter(IStoreAccess store, LibraryLocation locati
             : [];
         store.With(s => { s.InsertReference(reference, null, moments, tags); return 0; });
         return new CaptureOutcome.Added(reference);
+    }
+
+    /// <summary>
+    /// The project's video with the same site and id as <paramref name="video"/>,
+    /// whatever form its address takes. One saved with exactly this address comes first.
+    /// </summary>
+    public static ReferenceEntry? ExistingVideo(IEnumerable<ReferenceEntry> references, VideoLink video, Uri url)
+    {
+        var videos = references.Where(e => e.Reference.Kind == ReferenceKind.VideoLink && e.Asset is null).ToList();
+        return videos.FirstOrDefault(e => e.Reference.SourcePageUrl == url.AbsoluteUri)
+            ?? videos.FirstOrDefault(e => VideoLink.Parse(e.Reference.SourcePageUrl) is { } other
+                && other.Provider == video.Provider && other.VideoId == video.VideoId);
+    }
+
+    /// <summary>
+    /// Adds a moment to a saved video, unless it has one less than a second
+    /// away. The capture's note goes on the moment and its tags on the video.
+    /// </summary>
+    private CaptureOutcome AddMoment(ReferenceEntry video, double seconds, IReadOnlyList<string> tags, string? note)
+    {
+        var title = ReferenceText.FallbackTitle(video);
+        if (VideoMomentService.Near(seconds, video.Moments) is not null)
+            return new CaptureOutcome.Moment(video.Reference, title, seconds, IsNew: false);
+        var now = IsoDate.Now();
+        var moment = new VideoMoment
+        {
+            Id = Ids.New(), CreatedAt = now, UpdatedAt = now, ReferenceId = video.Reference.Id, OffsetSeconds = seconds, Note = Trimmed(note),
+        };
+        store.With(s => { s.InsertVideoMoment(moment, tags); return 0; });
+        return new CaptureOutcome.Moment(video.Reference, title, seconds, IsNew: true);
     }
 
     private CaptureOutcome ImportText(CapturedItem.Text item, string projectId, IReadOnlyList<string> tags, string? note)
@@ -158,17 +207,26 @@ public sealed class ReferenceImporter(IStoreAccess store, LibraryLocation locati
 
     /// <summary>
     /// What to tell the user about a batch: nothing when everything was added;
-    /// otherwise the failures and duplicates in one message.
+    /// otherwise the failures, moments added to saved videos and duplicates in
+    /// one message.
     /// </summary>
     public static CaptureReport? Report(IReadOnlyList<CaptureOutcome> outcomes, IReadOnlyList<string>? skipped = null)
     {
         var duplicates = outcomes.OfType<CaptureOutcome.Duplicate>().Select(d => d.ExistingTitle).ToList();
+        var moments = outcomes.OfType<CaptureOutcome.Moment>().ToList();
         var failures = (skipped ?? []).Select(s => $"“{s}” isn't a type BenchBook can save.")
             .Concat(outcomes.OfType<CaptureOutcome.Failed>().Select(f => f.Message)).ToList();
+        var duplicateLines = duplicates.Select(d => $"“{d}” is already saved to this project.");
         if (failures.Count > 0)
             return new CaptureReport(
                 failures.Count == 1 ? "An Item Couldn't Be Added" : $"{failures.Count} Items Couldn't Be Added",
-                string.Join("\n", failures.Concat(duplicates.Select(d => $"“{d}” is already saved to this project."))));
+                string.Join("\n", failures.Concat(moments.Select(m => m.Message)).Concat(duplicateLines)));
+        if (moments.Count > 0)
+        {
+            var added = moments.Count(m => m.IsNew);
+            var title = added switch { 0 => "Already Saved to This Project", 1 => "Added a Moment", _ => $"Added {added:N0} Moments" };
+            return new CaptureReport(title, string.Join("\n", moments.Select(m => m.Message).Concat(duplicateLines)));
+        }
         if (duplicates.Count > 0)
             return new CaptureReport("Already Saved to This Project", string.Join("\n", duplicates.Select(d => $"“{d}”")));
         return null;

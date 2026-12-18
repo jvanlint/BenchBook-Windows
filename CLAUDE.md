@@ -125,7 +125,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac 1.7.0 (`10ce6c4`, 2026-12-17):
+Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -274,6 +274,12 @@ Windows project, not there). As of Mac 1.7.0 (`10ce6c4`, 2026-12-17):
   catches up with changes made elsewhere when it's activated. The splitter
   between the form and the PDF is a small handle of BenchBook's own, as
   WinUI has no GridSplitter outside the Toolkit.
+- **Done:** video moments from links (#13, Mac #95). A video link is matched
+  to the project's saved videos by site and id (`ReferenceImporter.ExistingVideo`),
+  so #7's "exactly the same address" rule now applies to webpages only. A
+  timestamp adds a moment (`LibraryStore.InsertVideoMoment`) unless one is
+  less than a second away (`VideoMomentService.Tolerance`). The Safari result
+  parts don't apply until there's a browser extension.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing
