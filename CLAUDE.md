@@ -245,6 +245,10 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   each label above its field, so Notes was already full width. The image
   viewer's Info now starts with Build Photo (Stage, Taken, Notes), with the
   notes under their label.
+- **Done:** Send Feedback in Settings › About (#10, `Core\Library\FeedbackEmail.cs`).
+  A `mailto:` link with the spec's prompts, "BenchBook <version as About
+  shows it>" and "Windows 10.0.<build>". With no mail app set up, it gives
+  the address instead.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

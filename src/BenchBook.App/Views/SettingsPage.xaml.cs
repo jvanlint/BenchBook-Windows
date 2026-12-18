@@ -64,6 +64,20 @@ public sealed partial class SettingsPage : Page
         if (App.Services?.ShowWelcome is { } show) await show();
     }
 
+    /// <summary>Opens a new email in the user's mail app. They see everything in it before sending.</summary>
+    private async void SendFeedback_Click(object sender, RoutedEventArgs e)
+    {
+        var url = BenchBook.Core.FeedbackEmail.Url(ViewModels.SettingsViewModel.AppVersion(), BenchBook.Core.FeedbackEmail.SystemVersion());
+        if (await Windows.System.Launcher.LaunchUriAsync(url)) return;
+        await new ContentDialog
+        {
+            XamlRoot = XamlRoot,
+            Title = "No Mail App",
+            Content = $"Windows doesn't have an app for email set up. You can write to {BenchBook.Core.FeedbackEmail.Address} instead.",
+            CloseButtonText = "OK",
+        }.ShowAsync();
+    }
+
     private async void CleanUp_Click(object sender, RoutedEventArgs e) => await ViewModel.CleanUpAsync();
 
     private async void ClearThumbnails_Click(object sender, RoutedEventArgs e) => await ViewModel.ClearThumbnailsAsync();
