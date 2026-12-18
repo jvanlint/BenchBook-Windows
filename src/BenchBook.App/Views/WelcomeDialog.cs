@@ -152,6 +152,8 @@ internal sealed class WelcomeDialog : ContentDialog
             "Catalogue the kits you own and the paints you have. Paints a project needs that you don't own go on the Shopping List."));
         page.Children.Add(Feature("\uE896", "Research from Anywhere",
             "Drag in images, PDFs and links, or save pages from your browser. Draw boxes on images to note what matters."));
+        page.Children.Add(Feature("\uE8A5", "Ready for the Show",
+            "Make a competition entry sheet: a PDF with the model, its kits, the work you did and your build photos, to hand in with it."));
         page.Children.Add(Feature("\uE72D", "Projects That Travel",
             "Export a project and open it in BenchBook on another PC or on a Mac."));
         return page;
@@ -202,7 +204,37 @@ internal sealed class WelcomeDialog : ContentDialog
             Text = "Start a project for your next build, or browse your kits and paints in the sidebar.",
             TextWrapping = TextWrapping.Wrap, Foreground = Brush("TextFillColorSecondaryBrush"),
         });
+        page.Children.Add(FeedbackRow());
         return page;
+    }
+
+    /// <summary>
+    /// "Questions or ideas?" with Send Feedback…, at the bottom of You're Ready.
+    /// A dialog can't open over the welcome, so with no mail app the address
+    /// shows here, with Copy.
+    /// </summary>
+    private StackPanel FeedbackRow()
+    {
+        var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 12, 0, 0) };
+        panel.Children.Add(new TextBlock { Text = "Questions or ideas? We'd like to hear them.", TextWrapping = TextWrapping.Wrap });
+        var send = new HyperlinkButton { Content = "Send Feedback…", Padding = new Thickness(0) };
+        ToolTipService.SetToolTip(send, "Start an email to BenchBook's support, with the app and Windows versions filled in");
+        panel.Children.Add(send);
+        panel.Children.Add(new TextBlock
+        {
+            Text = "It's in Settings › About too, whenever you need it.",
+            TextWrapping = TextWrapping.Wrap, Foreground = Brush("TextFillColorSecondaryBrush"),
+        });
+        var copy = new Button { Content = "Copy" };
+        copy.Click += (_, _) => Services.Feedback.CopyAddress();
+        var noMail = new InfoBar
+        {
+            Title = Services.Feedback.NoMailAppTitle, Message = Services.Feedback.NoMailAppMessage,
+            Severity = InfoBarSeverity.Informational, IsOpen = false, ActionButton = copy, Margin = new Thickness(0, 6, 0, 0),
+        };
+        panel.Children.Add(noMail);
+        send.Click += async (_, _) => noMail.IsOpen = !await Services.Feedback.SendAsync();
+        return panel;
     }
 
     // MARK: Importing

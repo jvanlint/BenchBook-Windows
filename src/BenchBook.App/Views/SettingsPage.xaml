@@ -277,10 +277,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Text="BenchBook" />
-                        <TextBlock Style="{StaticResource CardDescriptionStyle}" Text="{x:Bind ViewModel.VersionText}" IsTextSelectionEnabled="True" />
-                    </StackPanel>
+                    <TextBlock VerticalAlignment="Center" Text="{x:Bind ViewModel.VersionText}" IsTextSelectionEnabled="True" />
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                         <Button Content="Welcome to BenchBook" Click="Welcome_Click" ToolTipService.ToolTip="Show the welcome again: what BenchBook is for, and Scalemates import" />
                         <Button Content="Send Feedback" Click="SendFeedback_Click" ToolTipService.ToolTip="Start an email to BenchBook's support, with the app and Windows versions filled in" />

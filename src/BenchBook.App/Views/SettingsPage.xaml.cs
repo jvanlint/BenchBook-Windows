@@ -64,18 +64,20 @@ public sealed partial class SettingsPage : Page
         if (App.Services?.ShowWelcome is { } show) await show();
     }
 
-    /// <summary>Opens a new email in the user's mail app. They see everything in it before sending.</summary>
+    /// <summary>Opens a new email in the user's mail app. With none, says so and offers to copy the address.</summary>
     private async void SendFeedback_Click(object sender, RoutedEventArgs e)
     {
-        var url = BenchBook.Core.FeedbackEmail.Url(ViewModels.SettingsViewModel.AppVersion(), BenchBook.Core.FeedbackEmail.SystemVersion());
-        if (await Windows.System.Launcher.LaunchUriAsync(url)) return;
-        await new ContentDialog
+        if (await Services.Feedback.SendAsync()) return;
+        var result = await new ContentDialog
         {
             XamlRoot = XamlRoot,
-            Title = "No Mail App",
-            Content = $"Windows doesn't have an app for email set up. You can write to {BenchBook.Core.FeedbackEmail.Address} instead.",
+            Title = Services.Feedback.NoMailAppTitle,
+            Content = new TextBlock { Text = Services.Feedback.NoMailAppMessage, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true },
+            PrimaryButtonText = "Copy",
             CloseButtonText = "OK",
+            DefaultButton = ContentDialogButton.Close,
         }.ShowAsync();
+        if (result == ContentDialogResult.Primary) Services.Feedback.CopyAddress();
     }
 
     private async void CleanUp_Click(object sender, RoutedEventArgs e) => await ViewModel.CleanUpAsync();

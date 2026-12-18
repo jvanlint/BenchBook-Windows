@@ -33,8 +33,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public AppServices Services => _services;
 
-    /// <summary>"Version 1.4.0 (123)" in Settings › About; a development package has no build number.</summary>
-    public string VersionText { get; } = $"Version {AppVersion()}";
+    /// <summary>"BenchBook 1.7.0 (132)" in Settings › About; a development package has no build number.</summary>
+    public string VersionText { get; } = $"BenchBook {AppVersion()}";
 
     // MARK: General
 

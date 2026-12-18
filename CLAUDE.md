@@ -290,6 +290,12 @@ Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
   a port of the Mac's parser with its tests). The details' Moments section
   offers Add as Moments in place of the empty hint, and checks again after
   Refresh fetches a new description.
+- **Done:** welcome and About wording (#16): Ready for the Show in the
+  welcome's first step (the entry sheet's document icon, as Fluent has no
+  rosette), and Send Feedback… at the bottom of You're Ready, where a
+  missing mail app shows the address with Copy in the step itself. About
+  reads like "BenchBook 1.7.0 (132)"; its No Mail App dialog has Copy
+  (`Services\Feedback.cs`).
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing
@@ -304,7 +310,7 @@ would need a paid OV certificate with cloud signing.
   the first time the app runs. Without a package there's no share target.
 - `build\Release.ps1 -Version 0.2.0` builds them into `artifacts\`, the same on
   a PC as on GitHub. It publishes with `-p:BenchBookUnpackaged=true` and stamps
-  the `.exe` as `0.2.0.<commit count>`. Settings › About shows "Version 0.2.0 (123)".
+  the `.exe` as `0.2.0.<commit count>`. Settings › About shows "BenchBook 0.2.0 (123)".
 - `.github\workflows\release.yml` runs on a pushed `v*.*.*` tag: it runs the
   tests, builds the zips and makes a **draft** release, marked as a
   pre-release for 0.x. The user publishes it. Run by hand, it keeps the zips as
