@@ -154,6 +154,26 @@ public static class ProjectImporter
                 added.AftermarketItems.Add(item);
             }
 
+            // The entry sheet, with only the pictures it shows that came in.
+            foreach (var sheet in records.EntrySheets)
+            {
+                var oldSheet = sheet.Id;
+                sheet.Id = NewId(oldSheet);
+                sheet.ProjectId = project.Id;
+                added.EntrySheets.Add(sheet);
+                foreach (var item in records.EntrySheetItems.Where(i => Ids.Comparer.Equals(i.EntrySheetId, oldSheet)))
+                {
+                    var photo = Mapped(photos, item.BuildPhotoId);
+                    var reference = photo is null ? Mapped(references, item.ReferenceId) : null;
+                    if (photo is null && reference is null) continue;
+                    item.Id = NewId(item.Id);
+                    item.EntrySheetId = sheet.Id;
+                    item.BuildPhotoId = photo;
+                    item.ReferenceId = reference;
+                    added.EntrySheetItems.Add(item);
+                }
+            }
+
             // A kit is one physical box: it's never copied, and a kit building another project stays there.
             var libraryKits = library.Kits.ToDictionary(k => k.Id, Ids.Comparer);
             var kitsToJoin = new List<string>();
@@ -361,6 +381,9 @@ public static class ProjectImporter
         ids.UnionWith(library.BuildPhotoTags.Where(t => photos.Contains(t.BuildPhotoId)).Select(t => t.Id));
         ids.UnionWith(library.ProjectPaints.Where(p => Mine(p.ProjectId)).Select(p => p.Id));
         ids.UnionWith(library.AftermarketItems.Where(a => Mine(a.ProjectId)).Select(a => a.Id));
+        var sheets = new HashSet<string>(library.EntrySheets.Where(s => Mine(s.ProjectId)).Select(s => s.Id), Ids.Comparer);
+        ids.UnionWith(sheets);
+        ids.UnionWith(library.EntrySheetItems.Where(i => sheets.Contains(i.EntrySheetId)).Select(i => i.Id));
         return ids;
     }
 

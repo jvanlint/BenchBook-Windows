@@ -15,6 +15,11 @@ public class SpecFixtures
     [Theory]
     [InlineData("kits-scalemates.csv")]
     [InlineData("paints-scalemates.csv")]
+    [InlineData("format/README.md")]
+    [InlineData("format/8.0.0/project.benchbookproject")]
+    [InlineData("format/8.0.0/project.expected.json")]
+    [InlineData("format/8.0.0/backup.benchbookbackup")]
+    [InlineData("format/8.0.0/backup.expected.json")]
     public void TheCopiesMatchTheSpec(string name)
     {
         var original = Path.Combine(Spec, name);

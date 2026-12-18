@@ -425,3 +425,72 @@ public sealed class Kit : LibraryRecord
         ProjectId = TidyId(Optional(ProjectId));
     }
 }
+
+public static class EntrySheetClass
+{
+    public const string Open = "open";
+    public const string OutOfBox = "outOfBox";
+
+    public static readonly IReadOnlyList<string> All = [Open, OutOfBox];
+}
+
+/// <summary>
+/// A project's competition entry sheet: what goes in the PDF handed in with
+/// the model at a show. At most one per project. Schema 8.0.0.
+/// </summary>
+public sealed class EntrySheet : LibraryRecord
+{
+    public required string ProjectId { get; set; }
+    /// <summary>The name on the cover. Missing uses the project's name.</summary>
+    public string? ModelName { get; set; }
+    /// <summary>"open" or "outOfBox". Unknown values show as Open and are kept.</summary>
+    public required string EntryClass { get; set; }
+    /// <summary>The show's category code, e.g. "A12".</summary>
+    public string? Category { get; set; }
+    public string? EntryNumber { get; set; }
+    /// <summary>A personal detail: left out of project files without them. Missing prints no name.</summary>
+    public string? EntrantName { get; set; }
+    /// <summary>"About the model", on the cover.</summary>
+    public string? History { get; set; }
+    /// <summary>Missing until the user edits the list. Empty is kept: the user cleared it.</summary>
+    public string? WorkDone { get; set; }
+    public required bool BuiltOutOfBox { get; set; }
+    public string? FinishNotes { get; set; }
+    public required bool ShowsProjectPhoto { get; set; }
+    public required bool MentionsInstructions { get; set; }
+
+    internal override void Tidy()
+    {
+        base.Tidy();
+        ProjectId = TidyId(ProjectId)!;
+        ModelName = Optional(ModelName);
+        Category = Optional(Category);
+        EntryNumber = Optional(EntryNumber);
+        EntrantName = Optional(EntrantName);
+        History = Optional(History);
+        FinishNotes = Optional(FinishNotes);
+        // WorkDone isn't tidied: "" means the user emptied the list.
+    }
+}
+
+/// <summary>A build photo or image reference chosen for an entry sheet. Schema 8.0.0.</summary>
+public sealed class EntrySheetItem : LibraryRecord
+{
+    public required string EntrySheetId { get; set; }
+    /// <summary>Exactly one of this and <see cref="ReferenceId"/> is set. Prints under Work Done.</summary>
+    public string? BuildPhotoId { get; set; }
+    /// <summary>An image reference. Prints under Colour Scheme and Markings.</summary>
+    public string? ReferenceId { get; set; }
+    /// <summary>Order within its section, from 0. Ties go by createdAt, then id.</summary>
+    public required int Position { get; set; }
+    public string? Caption { get; set; }
+
+    internal override void Tidy()
+    {
+        base.Tidy();
+        EntrySheetId = TidyId(EntrySheetId)!;
+        BuildPhotoId = TidyId(Optional(BuildPhotoId));
+        ReferenceId = TidyId(Optional(ReferenceId));
+        Caption = Optional(Caption);
+    }
+}

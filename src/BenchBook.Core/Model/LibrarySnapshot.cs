@@ -4,7 +4,7 @@ namespace BenchBook.Core.Model;
 public sealed class LibrarySnapshot
 {
     /// <summary>The data model version this app reads and writes (library-format.md, "Compatibility").</summary>
-    public const string CurrentSchemaVersion = "7.0.0";
+    public const string CurrentSchemaVersion = "8.0.0";
 
     public string SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<Project> Projects { get; set; } = [];
@@ -22,12 +22,15 @@ public sealed class LibrarySnapshot
     public List<BuildPhoto> BuildPhotos { get; set; } = [];
     public List<BuildPhotoTag> BuildPhotoTags { get; set; } = [];
     public List<Kit> Kits { get; set; } = [];
+    public List<EntrySheet> EntrySheets { get; set; } = [];
+    public List<EntrySheetItem> EntrySheetItems { get; set; } = [];
 
     internal IEnumerable<LibraryRecord> AllRecords() =>
         Projects.Cast<LibraryRecord>()
             .Concat(References).Concat(Assets).Concat(Tags).Concat(ReferenceTags)
             .Concat(VideoMoments).Concat(Markups).Concat(Paints).Concat(OwnedPaints).Concat(PaintMixParts)
-            .Concat(ProjectPaints).Concat(AftermarketItems).Concat(BuildPhotos).Concat(BuildPhotoTags).Concat(Kits);
+            .Concat(ProjectPaints).Concat(AftermarketItems).Concat(BuildPhotos).Concat(BuildPhotoTags).Concat(Kits)
+            .Concat(EntrySheets).Concat(EntrySheetItems);
 
     internal void Tidy()
     {
@@ -152,6 +155,19 @@ public sealed class LibrarySnapshot
             Link("kit", kit.Id, kit.ProjectId, projects, optional: true);
             if (string.IsNullOrWhiteSpace(kit.Brand) || string.IsNullOrWhiteSpace(kit.Name))
                 problems.Add($"The kit {kit.Id} has no brand or name.");
+        }
+
+        var sheets = IdsOf(EntrySheets);
+        foreach (var sheet in EntrySheets) Link("entry sheet", sheet.Id, sheet.ProjectId, projects);
+        foreach (var group in EntrySheets.GroupBy(s => Ids.Normalize(s.ProjectId)).Where(g => g.Count() > 1))
+            problems.Add($"The project {group.Key} has more than one entry sheet.");
+        foreach (var item in EntrySheetItems)
+        {
+            Link("entry sheet item", item.Id, item.EntrySheetId, sheets);
+            if ((item.BuildPhotoId is null) == (item.ReferenceId is null))
+                problems.Add($"The entry sheet item {item.Id} must show one build photo or one reference.");
+            else if (item.BuildPhotoId is not null) Link("entry sheet item", item.Id, item.BuildPhotoId, buildPhotos);
+            else Link("entry sheet item", item.Id, item.ReferenceId, references);
         }
 
         foreach (var paint in Paints)

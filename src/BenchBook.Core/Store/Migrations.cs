@@ -280,6 +280,44 @@ internal static class Migrations
         new("7.0.0", """
         UPDATE aftermarket_items SET type = 'interior' WHERE type = 'cockpit';
         """),
+
+        // 5: library schema 8.0.0. Competition entry sheets (#11, BenchBook#56).
+        // Deleting a project deletes its sheet; deleting a photo or reference
+        // takes it off the sheet.
+        new("8.0.0", """
+        CREATE TABLE entry_sheets (
+            id TEXT PRIMARY KEY NOT NULL,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL,
+            projectId TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+            modelName TEXT,
+            entryClass TEXT NOT NULL,
+            category TEXT,
+            entryNumber TEXT,
+            entrantName TEXT,
+            history TEXT,
+            workDone TEXT,
+            builtOutOfBox INTEGER NOT NULL,
+            finishNotes TEXT,
+            showsProjectPhoto INTEGER NOT NULL,
+            mentionsInstructions INTEGER NOT NULL
+        );
+
+        CREATE TABLE entry_sheet_items (
+            id TEXT PRIMARY KEY NOT NULL,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL,
+            entrySheetId TEXT NOT NULL REFERENCES entry_sheets(id) ON DELETE CASCADE,
+            buildPhotoId TEXT REFERENCES build_photos(id) ON DELETE CASCADE,
+            referenceId TEXT REFERENCES reference_items(id) ON DELETE CASCADE,
+            position INTEGER NOT NULL,
+            caption TEXT,
+            CHECK ((buildPhotoId IS NULL) <> (referenceId IS NULL))
+        );
+        CREATE INDEX entry_sheet_items_sheet ON entry_sheet_items(entrySheetId);
+        CREATE INDEX entry_sheet_items_build_photo ON entry_sheet_items(buildPhotoId);
+        CREATE INDEX entry_sheet_items_reference ON entry_sheet_items(referenceId);
+        """),
     ];
 
     public static int Latest => Steps.Count;

@@ -35,7 +35,7 @@ public class SchemaSevenTests
         var library = JsonNode.Parse($$"""{ "schemaVersion": "6.0.0", "aftermarketItems": [ { "id": "A1", "type": "{{old}}" } ] }""")!.AsObject();
         SchemaUpgrades.Upgrade(library);
         var item = library["aftermarketItems"]![0]!.AsObject();
-        Assert.Equal("7.0.0", (string?)library["schemaVersion"]);
+        Assert.Equal(LibrarySnapshot.CurrentSchemaVersion, (string?)library["schemaVersion"]);
         Assert.Equal(type, (string?)item["type"]);
         Assert.Equal(material, (string?)item["material"]);
         Assert.Equal(material is not null, item.ContainsKey("material"));

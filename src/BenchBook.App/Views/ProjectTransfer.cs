@@ -18,12 +18,12 @@ internal static class ProjectTransfer
 
     public static async Task ExportAsync(XamlRoot root, AppServices services, Project project)
     {
-        var include = new CheckBox { Content = "Include kit prices and paint ownership", IsChecked = false };
+        var include = new CheckBox { Content = "Include kit prices, paint ownership and your name", IsChecked = false };
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(include);
         panel.Children.Add(new TextBlock
         {
-            Text = "The project is saved with its references, notes, tags, build photos, paint list, aftermarket parts, kits and files, in one file BenchBook on a Mac or a Windows PC can import. Leave prices and ownership out when sharing it with someone else.",
+            Text = "The project is saved with its references, notes, tags, build photos, paint list, aftermarket parts, kits, entry sheet and files, in one file BenchBook on a Mac or a Windows PC can import. Leave these out when sharing it with someone else. Your name is the entrant's name on the entry sheet.",
             TextWrapping = TextWrapping.Wrap,
             Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
         });

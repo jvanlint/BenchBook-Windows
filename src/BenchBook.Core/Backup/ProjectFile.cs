@@ -223,6 +223,19 @@ public static class ProjectExporter
             records.Kits.Add(kit);
         }
 
+        // The entry sheet, with only the pictures that are in the file. The entrant's name is a personal detail.
+        if (library.EntrySheets.FirstOrDefault(s => Mine(s.ProjectId)) is { } sheet)
+        {
+            if (!includePersonalDetails) sheet.EntrantName = null;
+            records.EntrySheets.Add(sheet);
+            var referenceIds = new HashSet<string>(records.References.Select(r => r.Id), Ids.Comparer);
+            foreach (var item in InOrder(library.EntrySheetItems.Where(i => Ids.Comparer.Equals(i.EntrySheetId, sheet.Id))))
+            {
+                var inFile = item.BuildPhotoId is { } photo ? photoIds.Contains(photo) : item.ReferenceId is { } reference && referenceIds.Contains(reference);
+                if (inFile) records.EntrySheetItems.Add(item);
+            }
+        }
+
         records.Tags.AddRange(library.Tags.Where(t => tagIds.Contains(t.Id)).OrderBy(t => t.NormalizedName, StringComparer.Ordinal));
 
         foreach (var asset in library.Assets.Where(a => assetIds.Contains(a.Id)).OrderBy(a => a.OriginalRelativePath, StringComparer.Ordinal))
@@ -478,6 +491,8 @@ public sealed class ProjectFile
     {
         if (records.Projects.Count != 1 || string.IsNullOrWhiteSpace(records.Projects[0].Name)) return false;
         if (records.FindProblems().Count > 0) return false;
+        // At most one entry sheet, the project's, whose items show its photos and references (FindProblems checks they're in the file).
+        if (records.EntrySheets.Count > 1 || records.EntrySheets.Any(s => !Ids.Comparer.Equals(s.ProjectId, records.Projects[0].Id))) return false;
         var mixes = new HashSet<string>(records.Paints.Where(p => p.IsMix).Select(p => p.Id), Ids.Comparer);
         return records.Assets.All(a => LibraryPaths.IsSafeOriginalPath(a.OriginalRelativePath) && files.Contains(BackupWriter.LibraryPrefix + a.OriginalRelativePath))
             && records.OwnedPaints.All(o => !mixes.Contains(o.PaintId))

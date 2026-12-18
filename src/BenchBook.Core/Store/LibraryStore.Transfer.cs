@@ -31,6 +31,8 @@ public sealed partial class LibraryStore
         ProjectPaintsTable.InsertAll(_connection, transaction, records.ProjectPaints);
         AftermarketTable.InsertAll(_connection, transaction, records.AftermarketItems);
         KitsTable.InsertAll(_connection, transaction, records.Kits);
+        EntrySheetsTable.InsertAll(_connection, transaction, records.EntrySheets);
+        EntrySheetItemsTable.InsertAll(_connection, transaction, records.EntrySheetItems);
         foreach (var kitId in kitsToJoin)
             Run("UPDATE kits SET projectId = $project WHERE id = $id", transaction, ("$project", projectId), ("$id", kitId));
         if (HasForeignKeyProblems(_connection, transaction))

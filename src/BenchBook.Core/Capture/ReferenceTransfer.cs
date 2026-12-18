@@ -56,6 +56,7 @@ public static class ReferenceTransfer
                     entry.Reference.ProjectId = targetProjectId;
                     entry.Reference.UpdatedAt = now;
                     store.UpdateReferenceRow(entry.Reference, transaction);
+                    store.TakeReferenceOffEntrySheets(transaction, entry.Reference.Id);
                     transferred.Add(entry);
                 }
                 else

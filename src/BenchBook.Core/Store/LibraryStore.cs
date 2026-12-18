@@ -28,6 +28,8 @@ public sealed partial class LibraryStore : IDisposable
     private static readonly TableMap<BuildPhoto> BuildPhotosTable = new("build_photos");
     private static readonly TableMap<BuildPhotoTag> BuildPhotoTagsTable = new("build_photo_tags");
     private static readonly TableMap<Kit> KitsTable = new("kits");
+    private static readonly TableMap<EntrySheet> EntrySheetsTable = new("entry_sheets");
+    private static readonly TableMap<EntrySheetItem> EntrySheetItemsTable = new("entry_sheet_items");
 
     private readonly SqliteConnection _connection;
 
@@ -192,6 +194,8 @@ public sealed partial class LibraryStore : IDisposable
             BuildPhotos = BuildPhotosTable.ReadAll(_connection, transaction),
             BuildPhotoTags = BuildPhotoTagsTable.ReadAll(_connection, transaction),
             Kits = KitsTable.ReadAll(_connection, transaction),
+            EntrySheets = EntrySheetsTable.ReadAll(_connection, transaction),
+            EntrySheetItems = EntrySheetItemsTable.ReadAll(_connection, transaction),
         };
         transaction.Commit();
         return snapshot;
@@ -218,6 +222,8 @@ public sealed partial class LibraryStore : IDisposable
         ProjectPaintsTable.InsertAll(_connection, transaction, snapshot.ProjectPaints);
         AftermarketTable.InsertAll(_connection, transaction, snapshot.AftermarketItems);
         KitsTable.InsertAll(_connection, transaction, snapshot.Kits);
+        EntrySheetsTable.InsertAll(_connection, transaction, snapshot.EntrySheets);
+        EntrySheetItemsTable.InsertAll(_connection, transaction, snapshot.EntrySheetItems);
         transaction.Commit();
     }
 

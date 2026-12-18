@@ -249,6 +249,17 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   A `mailto:` link with the spec's prompts, "BenchBook <version as About
   shows it>" and "Windows 10.0.<build>". With no mail app set up, it gives
   the address instead.
+- **Done:** schema 8.0.0, entry sheets in the store, backups, restore and
+  project files (#11, BenchBook#56; `Core\EntrySheets\EntrySheetService.cs`,
+  `Store\LibraryStore.EntrySheets.cs`, migration step 5). The database
+  deletes a sheet with its project, and an item with its photo or reference.
+  Moving a reference to another project takes it off the sheet, as the spec
+  says items are the sheet's own project's. The Mac leaves it on, so the spec
+  and the Mac code disagree there.
+- **Done:** the format fixtures (#7): `tests\...\Fixtures\format\` holds
+  copies of `spec\fixtures\format`, kept byte for byte (`.gitattributes`).
+  `FormatFixtureTests` checks each set's records, imports and restores it,
+  and exports the current set again. Add each new set the Mac adds.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

@@ -24,5 +24,6 @@
   <ItemGroup>
     <!-- Copies of the spec's fixtures, so the tests run without the Mac repo beside this one. -->
     <None Include="Fixtures\*.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\format\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

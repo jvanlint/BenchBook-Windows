@@ -1,0 +1,2 @@
+# The spec's format fixtures are kept byte for byte, as the Mac wrote them.
+tests/BenchBook.Core.Tests/Fixtures/format/** -text
