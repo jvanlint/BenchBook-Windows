@@ -57,7 +57,8 @@ internal static class ReferenceActions
     {
         if (entry.Reference.Kind == ReferenceKind.Note) return await EditNote(root, services, entry);
         var dialog = new ReferenceDetailsDialog(services, entry) { XamlRoot = root };
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        // Moment changes save straight away, so they count even after Cancel.
+        return await dialog.ShowAsync() == ContentDialogResult.Primary || dialog.MomentsChanged;
     }
 
     public static async Task Message(XamlRoot root, string title, string message)

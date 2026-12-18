@@ -33,7 +33,7 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
             CapturedText.Text = text;
         }
         if (reference.Kind is ReferenceKind.VideoLink or ReferenceKind.Webpage) ShowLink(reference);
-        if (entry.Moments.Count > 0) ShowMoments(reference);
+        if (reference.Kind == ReferenceKind.VideoLink) ShowMoments();
         ShowInformation();
     }
 
@@ -109,14 +109,200 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
         }
     }
 
-    private void ShowMoments(Reference reference)
+    /// <summary>True once a moment was added, edited or deleted. Those save straight away, so Cancel doesn't undo them.</summary>
+    public bool MomentsChanged { get; private set; }
+
+    /// <summary>Every video's moments, sorted by time, with Add Moment… (screens.md, "Reference details").</summary>
+    private void ShowMoments()
     {
         MomentsSection.Visibility = Visibility.Visible;
-        foreach (var moment in _entry.Moments)
+        MomentLinks.Children.Clear();
+        MomentsHint.Visibility = _entry.Moments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var moment in _entry.Moments.OrderBy(m => m.OffsetSeconds)) MomentLinks.Children.Add(MomentRow(moment));
+    }
+
+    private Grid MomentRow(VideoMoment moment)
+    {
+        var time = VideoLink.Format(moment.OffsetSeconds);
+        var row = new Grid { ColumnSpacing = 10 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var digits = new TextBlock { Text = time };
+        Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(digits, Microsoft.UI.Xaml.FontNumeralAlignment.Tabular);
+        var open = Link(time, VideoLink.PlaybackUrl(_entry.Reference.SourcePageUrl ?? "", moment.OffsetSeconds));
+        open.Content = digits;
+        open.VerticalAlignment = VerticalAlignment.Top;
+        ToolTipService.SetToolTip(open, $"Open the video at {time}");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(open, $"Open the video at {time}");
+        row.Children.Add(open);
+
+        var words = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        if (moment.Title is { } title) words.Children.Add(Text(title));
+        if (moment.Note is { } note)
         {
-            var label = VideoLink.Format(moment.OffsetSeconds) + (moment.Title is { } title ? $" · {title}" : "");
-            MomentLinks.Children.Add(Link(label, VideoLink.PlaybackUrl(reference.SourcePageUrl ?? "", moment.OffsetSeconds)));
+            var noteText = Text(note);
+            noteText.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+            words.Children.Add(noteText);
         }
+        Grid.SetColumn(words, 1);
+        row.Children.Add(words);
+
+        var more = new Button
+        {
+            Content = new FontIcon { Glyph = "\uE712", FontSize = 14 }, VerticalAlignment = VerticalAlignment.Top,
+            Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent), BorderThickness = new Thickness(0),
+        };
+        ToolTipService.SetToolTip(more, "Edit or delete this moment");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(more, $"Edit or delete the moment at {time}");
+        MenuFlyout Menu()
+        {
+            var menu = new MenuFlyout();
+            var edit = new MenuFlyoutItem { Text = "Edit Moment…", Icon = new SymbolIcon(Symbol.Edit) };
+            edit.Click += (_, _) => ShowMomentEditor(more, moment);
+            var delete = new MenuFlyoutItem { Text = "Delete Moment…", Icon = new SymbolIcon(Symbol.Delete) };
+            delete.Click += (_, _) => ConfirmDelete(more, moment);
+            menu.Items.Add(edit);
+            menu.Items.Add(delete);
+            return menu;
+        }
+        more.Flyout = Menu();
+        row.ContextFlyout = Menu();
+        Grid.SetColumn(more, 2);
+        row.Children.Add(more);
+        return row;
+    }
+
+    private void AddMoment_Click(object sender, RoutedEventArgs e) => ShowMomentEditor(AddMomentButton, null);
+
+    private const string TimeHint = "Minutes and seconds, such as 12:34, or hours too, such as 1:02:03.";
+
+    /// <summary>
+    /// "New Moment" or "Edit Moment": Time, Title and Note. A flyout, since a
+    /// dialog can't open over this one. Saves straight away.
+    /// </summary>
+    private void ShowMomentEditor(FrameworkElement anchor, VideoMoment? moment)
+    {
+        var flyout = new Flyout();
+        var time = new TextBox { Header = "Time", PlaceholderText = "1:23", Text = moment is null ? "" : VideoLink.Format(moment.OffsetSeconds) };
+        var title = new TextBox { Header = "Title", PlaceholderText = "Optional", Text = moment?.Title ?? "" };
+        var footer = new TextBlock { Text = TimeHint, TextWrapping = TextWrapping.Wrap, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] };
+        var secondary = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
+        footer.Foreground = secondary;
+        var note = new TextBox
+        {
+            Header = "Note", Text = moment?.Note ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+            MinHeight = 76, MaxHeight = 140, HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        ScrollViewer.SetVerticalScrollBarVisibility(note, ScrollBarVisibility.Auto);
+        var save = new Button
+        {
+            Content = moment is null ? "Add" : "Save", Style = (Style)Application.Current.Resources["AccentButtonStyle"],
+            IsEnabled = time.Text.Trim().Length > 0,
+        };
+        var cancel = new Button { Content = "Cancel" };
+        cancel.Click += (_, _) => flyout.Hide();
+        time.TextChanged += (_, _) =>
+        {
+            save.IsEnabled = time.Text.Trim().Length > 0;
+            footer.Text = TimeHint;
+            footer.Foreground = secondary;
+        };
+
+        void Save()
+        {
+            if (time.Text.Trim().Length == 0) return;
+            var id = _entry.Reference.Id;
+            try
+            {
+                _services.WithStore(s =>
+                {
+                    var video = s.ReferenceEntries(new[] { id }).Single();
+                    if (moment is null) VideoMomentService.Add(s, video, time.Text, title.Text, note.Text);
+                    else if (video.Moments.FirstOrDefault(m => m.Id == moment.Id) is { } current)
+                        VideoMomentService.Update(s, video, current, time.Text, title.Text, note.Text);
+                    return 0;
+                });
+            }
+            catch (Exception error) when (error is VideoMomentException or SqliteException)
+            {
+                footer.Text = error is SqliteException ? $"Couldn't save the moment. {error.Message}" : error.Message;
+                footer.Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+                return;
+            }
+            flyout.Hide();
+            MomentsSaved();
+        }
+        save.Click += (_, _) => Save();
+        foreach (var box in new[] { time, title })
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Enter) return;
+                e.Handled = true;
+                Save();
+            };
+
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(save);
+        var panel = new StackPanel { Spacing = 10, Width = 320 };
+        panel.Children.Add(new TextBlock { Text = moment is null ? "New Moment" : "Edit Moment", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
+        panel.Children.Add(time);
+        panel.Children.Add(title);
+        panel.Children.Add(footer);
+        panel.Children.Add(note);
+        panel.Children.Add(buttons);
+        flyout.Content = panel;
+        flyout.ShowAt(anchor);
+    }
+
+    /// <summary>Asks before deleting a moment, in a flyout since a dialog can't open over this one.</summary>
+    private void ConfirmDelete(FrameworkElement anchor, VideoMoment moment)
+    {
+        var flyout = new Flyout();
+        var panel = new StackPanel { Spacing = 10, MaxWidth = 320 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = $"Delete the moment at {VideoLink.Format(moment.OffsetSeconds)}?", TextWrapping = TextWrapping.Wrap,
+            Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"],
+        });
+        panel.Children.Add(new TextBlock { Text = "Its title and note are deleted too. This can't be undone.", TextWrapping = TextWrapping.Wrap });
+        var error = new TextBlock { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed, Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SystemFillColorCriticalBrush"] };
+        panel.Children.Add(error);
+        var cancel = new Button { Content = "Cancel" };
+        cancel.Click += (_, _) => flyout.Hide();
+        var delete = new Button { Content = "Delete" };
+        delete.Click += (_, _) =>
+        {
+            try
+            {
+                _services.WithStore(s => { VideoMomentService.Delete(s, moment); return 0; });
+            }
+            catch (SqliteException failure)
+            {
+                error.Text = $"Couldn't delete the moment. {failure.Message}";
+                error.Visibility = Visibility.Visible;
+                return;
+            }
+            flyout.Hide();
+            MomentsSaved();
+        };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(delete);
+        panel.Children.Add(buttons);
+        flyout.Content = panel;
+        flyout.ShowAt(anchor);
+    }
+
+    /// <summary>Shows the moments as saved. What's typed in the dialog stays; Save then writes onto the fresh record.</summary>
+    private void MomentsSaved()
+    {
+        MomentsChanged = true;
+        var id = _entry.Reference.Id;
+        if (_services.WithStore(s => s.ReferenceEntries(new[] { id })).FirstOrDefault() is { } fresh) _entry = fresh;
+        ShowMoments();
     }
 
     private void ShowInformation()

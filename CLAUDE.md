@@ -280,6 +280,12 @@ Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
   timestamp adds a moment (`LibraryStore.InsertVideoMoment`) unless one is
   less than a second away (`VideoMomentService.Tolerance`). The Safari result
   parts don't apply until there's a browser extension.
+- **Done:** editing a video's moments (#14, Mac #96; `Capture\VideoMomentService.cs`,
+  `Views\ReferenceDetailsDialog`). Every video's details show Moments with
+  Add Moment…, and each row's ⋯ menu or right-click has Edit Moment… and
+  Delete Moment…. A dialog can't open over the details, so the moment editor
+  and the delete question are flyouts. Changes save straight away, so the
+  gallery refreshes even after Cancel (`ReferenceDetailsDialog.MomentsChanged`).
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

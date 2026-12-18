@@ -22,4 +22,24 @@ public sealed partial class LibraryStore
         TouchReferenceProjects(transaction, [moment.ReferenceId]);
         transaction.Commit();
     }
+
+    /// <summary>Writes a moment's time, title and note, and updates its video and project.</summary>
+    public void UpdateVideoMoment(VideoMoment moment)
+    {
+        using var transaction = _connection.BeginTransaction();
+        VideoMomentsTable.Update(_connection, moment, transaction);
+        Touch("reference_items", moment.ReferenceId, transaction);
+        TouchReferenceProjects(transaction, [moment.ReferenceId]);
+        transaction.Commit();
+    }
+
+    /// <summary>Deletes a moment, with its title and note, and updates its video and project.</summary>
+    public void DeleteVideoMoment(VideoMoment moment)
+    {
+        using var transaction = _connection.BeginTransaction();
+        Run("DELETE FROM video_moments WHERE id = $id", transaction, ("$id", moment.Id));
+        Touch("reference_items", moment.ReferenceId, transaction);
+        TouchReferenceProjects(transaction, [moment.ReferenceId]);
+        transaction.Commit();
+    }
 }

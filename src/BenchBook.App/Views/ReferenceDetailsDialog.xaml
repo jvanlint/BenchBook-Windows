@@ -44,8 +44,18 @@
             </StackPanel>
 
             <StackPanel x:Name="MomentsSection" Spacing="4" Visibility="Collapsed">
-                <TextBlock Text="Moments" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                <StackPanel x:Name="MomentLinks" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Moments" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <Button x:Name="AddMomentButton" Grid.Column="1" Content="Add Moment…" Click="AddMoment_Click"
+                            ToolTipService.ToolTip="Add a moment at a time in the video" />
+                </Grid>
+                <TextBlock x:Name="MomentsHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           Text="Add a moment for each part of the video you'll want again, such as where the cockpit is painted." />
+                <StackPanel x:Name="MomentLinks" Spacing="2" />
             </StackPanel>
 
             <StackPanel Spacing="4">
