@@ -286,6 +286,10 @@ Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
   Delete Moment…. A dialog can't open over the details, so the moment editor
   and the delete question are flyouts. Changes save straight away, so the
   gallery refreshes even after Cancel (`ReferenceDetailsDialog.MomentsChanged`).
+- **Done:** chapters as moments (#15, Mac #98; `Capture\VideoChapters.cs`,
+  a port of the Mac's parser with its tests). The details' Moments section
+  offers Add as Moments in place of the empty hint, and checks again after
+  Refresh fetches a new description.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

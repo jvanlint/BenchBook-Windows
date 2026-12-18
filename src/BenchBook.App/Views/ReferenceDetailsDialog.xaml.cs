@@ -117,7 +117,13 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
     {
         MomentsSection.Visibility = Visibility.Visible;
         MomentLinks.Children.Clear();
-        MomentsHint.Visibility = _entry.Moments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        // Chapters that would make new moments are offered in place of the empty hint.
+        var chapters = VideoMomentService.NewChapters(_entry).Count;
+        ChaptersRow.Visibility = chapters > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChaptersText.Text = chapters == 1
+            ? "The description lists 1 chapter that isn't a moment yet."
+            : $"The description lists {chapters:N0} chapters that aren't moments yet.";
+        MomentsHint.Visibility = chapters == 0 && _entry.Moments.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         foreach (var moment in _entry.Moments.OrderBy(m => m.OffsetSeconds)) MomentLinks.Children.Add(MomentRow(moment));
     }
 
@@ -175,6 +181,23 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
     }
 
     private void AddMoment_Click(object sender, RoutedEventArgs e) => ShowMomentEditor(AddMomentButton, null);
+
+    private void AddChapters_Click(object sender, RoutedEventArgs e)
+    {
+        ChaptersError.Visibility = Visibility.Collapsed;
+        var id = _entry.Reference.Id;
+        try
+        {
+            _services.WithStore(s => VideoMomentService.AddChapters(s, s.ReferenceEntries(new[] { id }).Single()));
+        }
+        catch (SqliteException error)
+        {
+            ChaptersError.Text = $"Couldn't add the chapters. {error.Message}";
+            ChaptersError.Visibility = Visibility.Visible;
+            return;
+        }
+        MomentsSaved();
+    }
 
     private const string TimeHint = "Minutes and seconds, such as 12:34, or hours too, such as 1:02:03.";
 
@@ -372,6 +395,7 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
                     // Saving the dialog then writes onto the fresh record, not the old details.
                     _entry = fresh;
                     ShowLink(fresh.Reference);
+                    if (fresh.Reference.Kind == ReferenceKind.VideoLink) ShowMoments(); // A new description may list chapters.
                 }
             }
             else if (_entry.Reference.Kind == ReferenceKind.VideoLink ? _entry.Reference.VideoInfoFetchedAt is null : _entry.Reference.LinkPreviewFetchedAt is null)

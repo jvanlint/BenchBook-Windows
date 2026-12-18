@@ -23,6 +23,18 @@ public sealed partial class LibraryStore
         transaction.Commit();
     }
 
+    /// <summary>Adds several moments to one video, such as its chapters, and updates the video and its project. All or nothing.</summary>
+    public void InsertVideoMoments(IReadOnlyCollection<VideoMoment> moments)
+    {
+        if (moments.Count == 0) return;
+        using var transaction = _connection.BeginTransaction();
+        VideoMomentsTable.InsertAll(_connection, transaction, moments);
+        var videos = moments.Select(m => m.ReferenceId).Distinct(Ids.Comparer).ToList();
+        foreach (var id in videos) Touch("reference_items", id, transaction);
+        TouchReferenceProjects(transaction, videos);
+        transaction.Commit();
+    }
+
     /// <summary>Writes a moment's time, title and note, and updates its video and project.</summary>
     public void UpdateVideoMoment(VideoMoment moment)
     {

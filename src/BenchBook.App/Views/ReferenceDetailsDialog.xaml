@@ -53,6 +53,16 @@
                     <Button x:Name="AddMomentButton" Grid.Column="1" Content="Add Moment…" Click="AddMoment_Click"
                             ToolTipService.ToolTip="Add a moment at a time in the video" />
                 </Grid>
+                <Grid x:Name="ChaptersRow" ColumnSpacing="8" Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="ChaptersText" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    <Button x:Name="AddChaptersButton" Grid.Column="1" Content="Add as Moments" Click="AddChapters_Click" VerticalAlignment="Center"
+                            ToolTipService.ToolTip="Add a moment, with its title, for each chapter in the description" />
+                </Grid>
+                <TextBlock x:Name="ChaptersError" TextWrapping="Wrap" Visibility="Collapsed" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
                 <TextBlock x:Name="MomentsHint" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            Text="Add a moment for each part of the video you'll want again, such as where the cockpit is painted." />
                 <StackPanel x:Name="MomentLinks" Spacing="2" />

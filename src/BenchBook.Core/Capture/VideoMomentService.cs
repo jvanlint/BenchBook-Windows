@@ -67,4 +67,32 @@ public static class VideoMomentService
     }
 
     public static void Delete(LibraryStore store, VideoMoment moment) => store.DeleteVideoMoment(moment);
+
+    /// <summary>
+    /// The chapters in a video's description that would make new moments: not
+    /// the one at 0:00, where the video starts anyway, none past its end, and
+    /// none less than a second from a moment it has. YouTube only, as Vimeo
+    /// descriptions aren't fetched.
+    /// </summary>
+    public static List<VideoChapters.Chapter> NewChapters(ReferenceEntry video)
+    {
+        if (video.Reference.Kind != ReferenceKind.VideoLink || video.Reference.VideoDescription is not { } description) return [];
+        var length = video.Reference.VideoDurationSeconds is > 0 and var known ? known : (double?)null;
+        return VideoChapters.Parse(description)
+            .Where(c => c.Seconds > 0 && (length is null || c.Seconds <= length) && Near(c.Seconds, video.Moments) is null)
+            .ToList();
+    }
+
+    /// <summary>Adds a titled moment for each of <see cref="NewChapters"/>, in one save. Returns how many.</summary>
+    public static int AddChapters(LibraryStore store, ReferenceEntry video)
+    {
+        var chapters = NewChapters(video);
+        if (chapters.Count == 0) return 0;
+        var now = IsoDate.Now();
+        store.InsertVideoMoments(chapters.Select(c => new VideoMoment
+        {
+            Id = Ids.New(), CreatedAt = now, UpdatedAt = now, ReferenceId = video.Reference.Id, OffsetSeconds = c.Seconds, Title = c.Title,
+        }).ToList());
+        return chapters.Count;
+    }
 }
