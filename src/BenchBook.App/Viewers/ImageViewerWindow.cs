@@ -770,11 +770,16 @@ internal sealed partial class ImageViewerWindow : Window
             }
             if (asset is not null) image.Add(("Transparency", asset.MimeType is "image/png" or "image/webp" ? "Possible" : "No"));
         }
+        // A build photo's own details come first; its notes go under their label (screens.md, "Notes fields").
+        if (entry.Photo is { } photo)
+        {
+            var rows = new List<(string, string)> { ("Stage", BuildPhotoText.StageName(photo.Photo)), ("Taken", Words.DateAndTime(photo.Photo.TakenAt)) };
+            if (!string.IsNullOrWhiteSpace(photo.Photo.Notes)) rows.Add(("Notes", photo.Photo.Notes.Trim()));
+            Section("Build Photo", rows, below: "Notes");
+        }
         Section("Image", image);
         Section("Camera", camera);
 
-        if (entry.Photo is { } photo)
-            Section("Build Photo", [("Stage", BuildPhotoText.StageName(photo.Photo)), ("Taken", Words.DateAndTime(photo.Photo.TakenAt))]);
         var source = new List<(string, string)> { ("Added", Words.DateAndTime(entry.Added)) };
         if (asset?.OriginalFilename is { } name) source.Add(("File Name", name));
         if (asset is not null) source.Add(("Size", Shell.FormatBytes(asset.ByteCount)));
@@ -784,13 +789,20 @@ internal sealed partial class ImageViewerWindow : Window
         if (entry.Tags.Count > 0) Section("Tags", [("", string.Join(", ", entry.Tags.Select(t => t.Name)))]);
     }
 
-    private void Section(string title, List<(string Label, string Value)> rows)
+    /// <param name="below">A row whose value is several lines, shown under its label rather than beside it.</param>
+    private void Section(string title, List<(string Label, string Value)> rows, string? below = null)
     {
         if (rows.Count == 0) return;
         var section = new StackPanel { Spacing = 4 };
         section.Children.Add(new TextBlock { Text = title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
         foreach (var (label, value) in rows)
         {
+            if (label == below)
+            {
+                section.Children.Add(new TextBlock { Text = label, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+                section.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                continue;
+            }
             var row = new Grid { ColumnSpacing = 12 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(label.Length == 0 ? 0 : 100) });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

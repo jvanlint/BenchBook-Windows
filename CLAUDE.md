@@ -241,6 +241,10 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   entry stream already stops at the declared size, so a longer entry fails its
   CRC. Titles, site names and channel names keep 300 characters. The CSV and
   UTF-8 rules were already as the spec says (`HostileInputTests`).
+- **Done:** notes fields (#9, BenchBook#94). Windows editors already put
+  each label above its field, so Notes was already full width. The image
+  viewer's Info now starts with Build Photo (Stage, Taken, Notes), with the
+  notes under their label.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing
