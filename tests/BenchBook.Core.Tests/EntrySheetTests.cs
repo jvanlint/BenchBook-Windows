@@ -265,6 +265,42 @@ public class EntrySheetTests
     }
 
     [Fact]
+    public void ThePrintedSheetHasTheProjectsKitsPicturesAndNotes()
+    {
+        using var library = new TestLibrary();
+        var sample = Sample.Install(library);
+        var project = sample.Projects[0];
+        using var store = library.OpenStore();
+        EntrySheetService.AddBuildPhotos(store, project.Id, sample.BuildPhotos);
+        EntrySheetService.AddReferences(store, project.Id, sample.References);
+        store.SetProjectPhoto(project.Id, sample.BuildPhotos[0].Id);
+        var sheet = store.EntrySheet(project.Id)!;
+        sheet.Category = " A12 ";
+        sheet.EntrantName = "";
+        EntrySheetService.Save(store, sheet, []);
+
+        var content = EntrySheetContent.Make(store, library.Location, project.Id)!;
+        Assert.Equal(project.Name, content.ModelName); // Blank uses the project's name.
+        var kit = Assert.Single(content.Kits); // Only this project's kits.
+        Assert.Equal(new EntrySheetContent.KitDetails("Tamiya", "F-16CJ Fighting Falcon", "1:48", "61098"), kit);
+        Assert.Equal(("Open", "A12", ""), (content.EntryClass, content.Category, content.EntrantName));
+        Assert.Equal($"{project.Name} · A12", content.FooterName);
+
+        Assert.NotNull(content.CoverPhoto);
+        Assert.Empty(content.CoverPhoto.Notes); // The cover's notes aren't drawn.
+        var photo = Assert.Single(content.BuildPhotos);
+        Assert.Equal("Gear bay painted", photo.Caption);
+        Assert.Equal(new EntrySheetContent.Note(0.4, 0.5, 0.2, 0.1, 1, "Brake lines"), Assert.Single(photo.Notes));
+        Assert.True(File.Exists(photo.FilePath));
+        var reference = Assert.Single(content.References);
+        Assert.Equal(1, Assert.Single(reference.Notes).Number);
+
+        sheet.ShowsProjectPhoto = false;
+        EntrySheetService.Save(store, sheet, []);
+        Assert.Null(EntrySheetContent.Make(store, library.Location, project.Id)!.CoverPhoto);
+    }
+
+    [Fact]
     public void ThePdfIsNamedAfterTheProject() =>
         Assert.Equal("F-16C Viper Entry Sheet.pdf", EntrySheetRules.SuggestedFileName("F-16C Viper"));
 

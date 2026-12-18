@@ -108,6 +108,28 @@ public static partial class Pdfium
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool FPDFText_SetText(IntPtr textObject, string text);
 
+    // Images, for the entry sheet. A JPEG is stored as it is, without decoding.
+    [StructLayout(LayoutKind.Sequential)]
+    public struct FileAccess
+    {
+        public uint FileLength; // C "unsigned long" is 32 bits on Windows.
+        public IntPtr GetBlock;
+        public IntPtr Param;
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    public delegate int GetBlockHandler(IntPtr param, uint position, IntPtr buffer, uint size);
+
+    [LibraryImport(Dll)] public static partial IntPtr FPDFPageObj_NewImageObj(IntPtr document);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFImageObj_LoadJpegFileInline(IntPtr pages, int count, IntPtr imageObject, ref FileAccess fileAccess);
+
+    [LibraryImport(Dll)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool FPDFImageObj_SetMatrix(IntPtr imageObject, double a, double b, double c, double d, double e, double f);
+
     // Saving.
     [StructLayout(LayoutKind.Sequential)]
     public struct FileWrite

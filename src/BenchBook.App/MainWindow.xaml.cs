@@ -328,6 +328,9 @@ public sealed partial class MainWindow : Window
             statusMenu.Items.Add(choice);
         }
         menu.Items.Add(statusMenu);
+        var entrySheet = new MenuFlyoutItem { Text = "Entry Sheet…", Icon = new FontIcon { Glyph = "\uE8A5" } };
+        entrySheet.Click += (_, _) => Viewers.EntrySheetWindow.Show(_services, project.Id);
+        menu.Items.Add(entrySheet);
         var export = new MenuFlyoutItem { Text = "Export Project…", Icon = new FontIcon { Glyph = "\uEDE1" } };
         export.Click += async (_, _) => await ExportProject(project);
         menu.Items.Add(export);
@@ -889,6 +892,7 @@ public sealed partial class MainWindow : Window
             await ShowMessage("Couldn't Delete Project", error.Message);
             return;
         }
+        Viewers.EntrySheetWindow.CloseFor(project.Id);
         BuildSidebar(select: null);
         ShowStart();
     }

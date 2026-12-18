@@ -1,6 +1,7 @@
 using BenchBook.App.Services;
 using BenchBook.App.ViewModels;
 using BenchBook.Core.Capture;
+using BenchBook.Core.EntrySheets;
 using BenchBook.Core.Model;
 using BenchBook.Core.Store;
 using Microsoft.UI.Xaml;
@@ -714,6 +715,8 @@ public sealed partial class ReferencesView : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(TransferMenu([tile], TransferMode.Move));
         menu.Items.Add(TransferMenu([tile], TransferMode.Copy));
+        if (EntrySheetRules.CanShow(reference))
+            Add("Add to Entry Sheet", () => AddToEntrySheetAsync([tile]));
         if (reference.Kind == ReferenceKind.Image)
             Add("Open Side by Side", () => { Viewers.CompareWindow.Show(_services, new[] { tile.Entry }); return Task.CompletedTask; });
 
@@ -731,6 +734,13 @@ public sealed partial class ReferencesView : UserControl
         menu.Items.Add(TagsMenu(tiles));
         menu.Items.Add(TransferMenu(tiles, TransferMode.Move));
         menu.Items.Add(TransferMenu(tiles, TransferMode.Copy));
+        var images = tiles.Where(t => EntrySheetRules.CanShow(t.Reference)).ToList();
+        if (images.Count > 0)
+        {
+            var addToSheet = new MenuFlyoutItem { Text = images.Count == 1 ? "Add 1 Image to Entry Sheet" : $"Add {images.Count:N0} Images to Entry Sheet" };
+            addToSheet.Click += async (_, _) => await AddToEntrySheetAsync(images);
+            menu.Items.Add(addToSheet);
+        }
         if (tiles.All(t => t.Reference.Kind == ReferenceKind.Image) && tiles.Count <= Viewers.CompareWindow.MaxImages)
         {
             var compare = new MenuFlyoutItem { Text = "Open Side by Side" };
@@ -742,6 +752,19 @@ public sealed partial class ReferencesView : UserControl
         delete.Click += async (_, _) => await DeleteAsync(tiles);
         menu.Items.Add(delete);
         return menu;
+    }
+
+    /// <summary>Adds image references to the project's entry sheet, starting it if needed, and brings its window forward.</summary>
+    private async Task AddToEntrySheetAsync(List<ReferenceTile> tiles)
+    {
+        try
+        {
+            Viewers.EntrySheetWindow.Add(_services, _project.Id, null, tiles.Select(t => t.Reference).ToList());
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException error)
+        {
+            await ReferenceActions.Message(XamlRoot, "Couldn't Add to Entry Sheet", error.Message);
+        }
     }
 
     // MARK: Tags

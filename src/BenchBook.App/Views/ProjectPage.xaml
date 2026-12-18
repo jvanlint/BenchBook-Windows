@@ -65,12 +65,25 @@
                         <KeyboardAccelerator Modifiers="Control" Key="O" />
                     </AppBarButton.KeyboardAccelerators>
                 </AppBarButton>
+                <AppBarButton x:Name="EntrySheetButton" Label="Entry Sheet" Click="EntrySheet_Click" Visibility="Collapsed" ToolTipService.ToolTip="Entry Sheet (Ctrl+Shift+E)">
+                    <AppBarButton.Icon>
+                        <FontIcon Glyph="&#xE8A5;" />
+                    </AppBarButton.Icon>
+                </AppBarButton>
                 <AppBarButton Label="Edit Project" Icon="Edit" Click="Edit_Click" ToolTipService.ToolTip="Edit Project (Ctrl+I)">
                     <AppBarButton.KeyboardAccelerators>
                         <KeyboardAccelerator Modifiers="Control" Key="I" />
                     </AppBarButton.KeyboardAccelerators>
                 </AppBarButton>
                 <CommandBar.SecondaryCommands>
+                    <AppBarButton Label="Entry Sheet…" Click="EntrySheet_Click">
+                        <AppBarButton.Icon>
+                            <FontIcon Glyph="&#xE8A5;" />
+                        </AppBarButton.Icon>
+                        <AppBarButton.KeyboardAccelerators>
+                            <KeyboardAccelerator Modifiers="Control,Shift" Key="E" />
+                        </AppBarButton.KeyboardAccelerators>
+                    </AppBarButton>
                     <AppBarButton Label="Export Project…" Click="Export_Click">
                         <AppBarButton.Icon>
                             <FontIcon Glyph="&#xEDE1;" />

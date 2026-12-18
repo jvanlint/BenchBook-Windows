@@ -125,7 +125,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
+Windows project, not there). As of Mac 1.7.0 (`10ce6c4`, 2026-12-17):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -260,6 +260,20 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   copies of `spec\fixtures\format`, kept byte for byte (`.gitattributes`).
   `FormatFixtureTests` checks each set's records, imports and restores it,
   and exports the current set again. Add each new set the Mac adds.
+- **Done:** the entry sheet window and PDF (#12, `Viewers\EntrySheetWindow.cs`,
+  `Core\EntrySheets\EntrySheetContent.cs`, `Pdf\EntrySheetPdf.cs`). The PDF
+  is drawn with PDFium in Segoe UI (regular, semibold, bold and italic from
+  the Fonts folder), measured by a TextBlock, so it wraps a little
+  differently from the Mac, as the spec allows. Pictures go in as JPEGs made
+  with WIC (`Services\SheetImages.cs`: EXIF orientation applied, 2,400 px at
+  most, transparency on white). The paper is the default printer's
+  (`Services\DefaultPaper.cs`, winspool), else A4. Opened from Entry Sheet… in
+  a project's right-click menu and the project page's ••• menu
+  (Ctrl+Shift+E), the header's Entry Sheet button once there's a sheet, and
+  Add to Entry Sheet on build photos and image references. The window
+  catches up with changes made elsewhere when it's activated. The splitter
+  between the form and the PDF is a small handle of BenchBook's own, as
+  WinUI has no GridSplitter outside the Toolkit.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing

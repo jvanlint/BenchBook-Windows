@@ -677,6 +677,7 @@ internal sealed partial class BuildPhotosView : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, "Export…", () => ExportAsync([entry]));
         Add(menu, "Move to References", () => MoveToReferencesAsync([entry]));
+        Add(menu, "Add to Entry Sheet", () => AddToEntrySheetAsync([entry]));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, "Delete…", () => DeleteAsync([entry]), Symbol.Delete);
         return menu;
@@ -695,6 +696,7 @@ internal sealed partial class BuildPhotosView : UserControl
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, $"Export {targets.Count:N0} Photos…", () => ExportAsync(targets));
         Add(menu, $"Move {targets.Count:N0} Photos to References", () => MoveToReferencesAsync(targets));
+        Add(menu, $"Add {targets.Count:N0} Photos to Entry Sheet", () => AddToEntrySheetAsync(targets));
         menu.Items.Add(new MenuFlyoutSeparator());
         Add(menu, $"Delete {targets.Count:N0} Photos…", () => DeleteAsync(targets), Symbol.Delete);
         return menu;
@@ -750,6 +752,19 @@ internal sealed partial class BuildPhotosView : UserControl
     }
 
     // MARK: Commands
+
+    /// <summary>Adds the photos to the project's entry sheet, starting it if needed, and brings its window forward.</summary>
+    private async Task AddToEntrySheetAsync(List<BuildPhotoEntry> entries)
+    {
+        try
+        {
+            EntrySheetWindow.Add(_services, _project.Id, entries.Select(e => e.Photo).ToList(), null);
+        }
+        catch (SqliteException error)
+        {
+            await ReferenceActions.Message(XamlRoot, "Couldn't Add to Entry Sheet", error.Message);
+        }
+    }
 
     private async Task Perform(string title, Action<LibraryStore> change, IReadOnlyCollection<string>? select = null)
     {

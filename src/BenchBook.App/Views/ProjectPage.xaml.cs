@@ -33,7 +33,34 @@ public sealed partial class ProjectPage : Page
         ShowSummary();
         StatusIcon.Glyph = Words.StatusGlyph(project.Status);
         _ = ShowProjectPhoto();
+        ShowEntrySheetButton();
+        _args.Services.EntrySheetStarted += EntrySheetStarted;
         await References.ShowAsync(_args.Services, project);
+    }
+
+    protected override void OnNavigatedFrom(NavigationEventArgs e)
+    {
+        base.OnNavigatedFrom(e);
+        if (_args is not null) _args.Services.EntrySheetStarted -= EntrySheetStarted;
+    }
+
+    private void EntrySheetStarted(object? sender, string projectId)
+    {
+        if (_args is not null && Ids.Comparer.Equals(projectId, _args.Project.Id)) ShowEntrySheetButton();
+    }
+
+    /// <summary>The header's Entry Sheet button shows once the project has a sheet.</summary>
+    private void ShowEntrySheetButton()
+    {
+        if (_args is null) return;
+        var projectId = _args.Project.Id;
+        var has = _args.Services.WithStore(s => s.EntrySheet(projectId) is not null);
+        EntrySheetButton.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void EntrySheet_Click(object sender, RoutedEventArgs e)
+    {
+        if (_args is not null) Viewers.EntrySheetWindow.Show(_args.Services, _args.Project.Id);
     }
 
     /// <summary>A part shown from elsewhere, e.g. search: show the Aftermarket tab.</summary>

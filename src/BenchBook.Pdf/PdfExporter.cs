@@ -178,7 +178,7 @@ public static class PdfExporter
     }
 
     /// <summary>A circle as four Bézier curves.</summary>
-    private static IntPtr Circle(double cx, double cy, double r)
+    internal static IntPtr Circle(double cx, double cy, double r)
     {
         const double k = 0.5522847498;
         var path = Pdfium.FPDFPageObj_CreateNewPath((float)(cx + r), (float)cy);
@@ -269,7 +269,7 @@ public static class PdfExporter
     // MARK: Saving
 
     /// <summary>The document as PDF bytes. Call inside <see cref="Pdfium.Lock"/>.</summary>
-    public static byte[] Save(IntPtr doc)
+    public static byte[] Save(IntPtr doc, string failure = "The marked-up copy couldn't be made.")
     {
         using var output = new MemoryStream();
         Pdfium.WriteBlockHandler write = (_, data, size) =>
@@ -282,7 +282,7 @@ public static class PdfExporter
         var writer = new Pdfium.FileWrite { Version = 1, WriteBlock = Marshal.GetFunctionPointerForDelegate(write) };
         var saved = Pdfium.FPDF_SaveAsCopy(doc, ref writer, 0);
         GC.KeepAlive(write);
-        if (!saved) throw new PdfOpenException("The marked-up copy couldn't be made.");
+        if (!saved) throw new PdfOpenException(failure);
         return output.ToArray();
     }
 }

@@ -69,6 +69,11 @@ public sealed class AppServices : IDisposable, IStoreAccess
 
     public void NotifyLibraryChanged() => LibraryChanged?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Raised on the UI thread after a project's entry sheet is started, with the project's id.</summary>
+    public event EventHandler<string>? EntrySheetStarted;
+
+    public void NotifyEntrySheetStarted(string projectId) => EntrySheetStarted?.Invoke(this, projectId);
+
     /// <summary>
     /// Whether the main window is the active window. All BenchBook's windows share
     /// one UI thread, and moving the focus inside a window activates it, so the main
