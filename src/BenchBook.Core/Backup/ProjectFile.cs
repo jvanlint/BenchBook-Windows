@@ -382,6 +382,7 @@ public sealed class ProjectFile
             stream.Position = 0;
             if (read != 4 || !(start.SequenceEqual(ZipChecks.ZipSignature) || start.SequenceEqual(EmptyZipSignature)))
                 throw ProjectFileException.NotAProjectFile();
+            ZipChecks.CheckLayout(stream, () => ProjectFileException.NotAProjectFile(), ProjectFileException.Damaged);
 
             ZipArchive archive;
             try

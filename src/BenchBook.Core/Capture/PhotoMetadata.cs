@@ -408,19 +408,7 @@ public static partial class PhotoMetadata
         }
     }
 
-    private static readonly uint[] CrcTable = Enumerable.Range(0, 256).Select(n =>
-    {
-        var c = (uint)n;
-        for (var k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
-        return c;
-    }).ToArray();
-
-    internal static uint Crc32(ReadOnlySpan<byte> bytes)
-    {
-        var c = 0xFFFFFFFFu;
-        foreach (var b in bytes) c = CrcTable[(c ^ b) & 0xFF] ^ (c >> 8);
-        return c ^ 0xFFFFFFFFu;
-    }
+    internal static uint Crc32(ReadOnlySpan<byte> bytes) => Backup.Crc32.Of(bytes);
 
     private static string Ascii(byte[] file, int start, int length) =>
         start >= 0 && start + length <= file.Length ? Encoding.ASCII.GetString(file, start, length) : "";

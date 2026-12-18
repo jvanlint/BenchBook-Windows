@@ -84,7 +84,7 @@ public static class LibraryPaths
         if (name is "." or "..") return false;
         if (name.EndsWith('.') || name.EndsWith(' ')) return false;
         foreach (var c in name)
-            if (c < 0x20 || c is '\\' or ':' or '<' or '>' or '"' or '|' or '?' or '*') return false;
+            if (c < 0x20 || c is '\x7F' or '\\' or ':' or '<' or '>' or '"' or '|' or '?' or '*') return false;
         var stem = name.Split('.')[0].TrimEnd(' ');
         return !DeviceNames.Contains(stem);
     }

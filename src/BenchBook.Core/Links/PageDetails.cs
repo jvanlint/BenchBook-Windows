@@ -24,6 +24,8 @@ public sealed record PageInfo
 public static partial class PageDetails
 {
     public const int MaxDescriptionLength = 2_000;
+    /// <summary>For titles and site names (behaviour.md, "Kept text").</summary>
+    public const int MaxTitleLength = 300;
     public const int MaxImagePixels = 960;
     public const int MaxIconPixels = 192;
     /// <summary>Smaller images are usually tracking pixels or spacers.</summary>
@@ -121,8 +123,8 @@ public static partial class PageDetails
 
         return new PageInfo
         {
-            Title = title is null ? null : TagNames.CollapseWhitespace(title),
-            SiteName = First("og:site_name", "application-name", "apple-mobile-web-app-title") is { } site ? TagNames.CollapseWhitespace(site) : null,
+            Title = title is null ? null : ReferenceImporter.Cut(TagNames.CollapseWhitespace(title), MaxTitleLength),
+            SiteName = First("og:site_name", "application-name", "apple-mobile-web-app-title") is { } site ? ReferenceImporter.Cut(TagNames.CollapseWhitespace(site), MaxTitleLength) : null,
             Description = description is null ? null : ReferenceImporter.Cut(TagNames.CollapseWhitespace(description), MaxDescriptionLength),
             ImageUrls = Unique(images.Select(Resolve).OfType<Uri>()),
             IconUrls = Unique(icons.Select(l => Resolve(l.Href)).OfType<Uri>()),

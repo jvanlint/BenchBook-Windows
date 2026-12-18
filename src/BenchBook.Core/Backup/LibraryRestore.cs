@@ -178,7 +178,19 @@ public static class LibraryRestore
         Span<byte> start = stackalloc byte[4];
         var read = stream.ReadAtLeast(start, 4, throwOnEndOfStream: false);
         stream.Position = 0;
-        if (read == 4 && start.SequenceEqual(ZipChecks.ZipSignature)) return stream;
+        if (read == 4 && start.SequenceEqual(ZipChecks.ZipSignature))
+        {
+            try
+            {
+                ZipChecks.CheckLayout(stream, () => BackupException.NotABackup(), BackupException.Damaged);
+            }
+            catch
+            {
+                stream.Dispose();
+                throw;
+            }
+            return stream;
+        }
         stream.Dispose();
         throw read == 0 ? BackupException.NotABackup() : BackupException.FormatOne();
     }

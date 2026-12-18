@@ -114,8 +114,8 @@ public static partial class VideoDetails
             var thumbnail = Text("thumbnail_url");
             return new VideoInfo
             {
-                Title = Text("title"),
-                Channel = Text("author_name"),
+                Title = Short(Text("title")),
+                Channel = Short(Text("author_name")),
                 ChannelUrl = Uri.TryCreate(Text("author_url"), UriKind.Absolute, out var channel) ? channel.AbsoluteUri : null,
                 DurationSeconds = Number("duration") is > 0 and var d ? d : null,
                 PublishedAt = Text("upload_date") is { } date ? ParseDate(date) : null,
@@ -152,8 +152,8 @@ public static partial class VideoDetails
             DurationSeconds = duration,
             PublishedAt = published is null ? null : ParseDate(published),
             Description = description,
-            Title = title is null ? null : Trimmed(DecodeBasicEntities(title)),
-            Channel = Trimmed(Match(OwnerChannel(), html)),
+            Title = title is null ? null : Short(Trimmed(DecodeBasicEntities(title))),
+            Channel = Short(Trimmed(Match(OwnerChannel(), html))),
         };
     }
 
@@ -195,6 +195,9 @@ public static partial class VideoDetails
 
     private static string? CleanDescription(string? text) =>
         Trimmed(text) is { } clean ? ReferenceImporter.Cut(clean, MaxDescriptionLength) : null;
+
+    /// <summary>Titles and channel names keep their first 300 characters (behaviour.md, "Kept text").</summary>
+    private static string? Short(string? text) => text is null ? null : ReferenceImporter.Cut(text, PageDetails.MaxTitleLength);
 
     private static string? Trimmed(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

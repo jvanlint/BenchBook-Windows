@@ -233,6 +233,14 @@ Windows project, not there). As of Mac 1.3.0 (`9c68bc9`, 2026-11-24):
   Settings.json, backups and `BenchBook Before Restore …` folders stay.
   Windows' wait for the old process already really waits
   (`Process.WaitForExit`), so the Mac's restore bug doesn't apply here.
+- **Done:** files and pages from elsewhere (#8, BenchBook#77).
+  `ZipChecks.CheckLayout` reads the ZIP's own directory before `ZipArchive`
+  does and applies the spec's limits (entries, directory size, offsets checked
+  by subtracting, no overlaps, the Deflate ratio). Reading an entry checks its
+  declared size and CRC-32 as well as the manifest's size and SHA-256. .NET's
+  entry stream already stops at the declared size, so a longer entry fails its
+  CRC. Titles, site names and channel names keep 300 characters. The CSV and
+  UTF-8 rules were already as the spec says (`HostileInputTests`).
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
 
 ## Releasing
