@@ -50,7 +50,7 @@ public static class ReferenceText
 
     /// <summary>
     /// The line under a tile's title, as the Mac builds it: "Image · 5 notes",
-    /// "PDF · 4 markups", "Video · Channel" (or its first moment, "Video · 1:30"),
+    /// "PDF · 4 markups", "Video · 3 moments" (or, with none, "Video · Channel"),
     /// "Webpage · JetPhotos" (or the host), "Text · example.com".
     /// </summary>
     public static string Details(ReferenceEntry entry)
@@ -63,8 +63,8 @@ public static class ReferenceText
         {
             ReferenceKind.Image when entry.MarkupCount > 0 => Count(entry.MarkupCount, "note", "notes"),
             ReferenceKind.Pdf when entry.MarkupCount > 0 => Count(entry.MarkupCount, "markup", "markups"),
-            ReferenceKind.VideoLink => reference.VideoChannel
-                ?? (entry.Moments.Count > 0 ? VideoLink.Format(entry.Moments[0].OffsetSeconds) : null),
+            ReferenceKind.VideoLink when entry.Moments.Count > 0 => Count(entry.Moments.Count, "moment", "moments"),
+            ReferenceKind.VideoLink => reference.VideoChannel,
             ReferenceKind.Webpage => reference.LinkSiteName ?? Host(),
             ReferenceKind.TextSnippet => Host(),
             _ => null,

@@ -125,7 +125,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
+Windows project, not there). As of Mac `60610fc` (after 1.7.1):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -296,7 +296,11 @@ Windows project, not there). As of Mac 1.7.1 (`f0527f3`):
   missing mail app shows the address with Copy in the step itself. About
   reads like "BenchBook 1.7.0 (132)"; its No Mail App dialog has Copy
   (`Services\Feedback.cs`).
+- **Done:** a video's tile shows its moment count, else its channel (#17,
+  Mac #100; `ReferenceText.Details`).
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
+  When it comes, it gains Save Moment on YouTube and Vimeo (Mac #97;
+  behaviour.md › Browser extension › Save Moment).
 
 ## Releasing
 

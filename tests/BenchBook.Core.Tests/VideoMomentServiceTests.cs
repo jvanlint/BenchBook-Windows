@@ -79,3 +79,27 @@ public sealed class VideoMomentServiceTests : IDisposable
         Assert.Equal([60.0], Video().Moments.Select(m => m.OffsetSeconds));
     }
 }
+
+/// <summary>The line under a video's tile (#17; screens.md, "References tab").</summary>
+public class VideoTileTests
+{
+    private static Store.ReferenceEntry Video(string? channel, params double[] moments)
+    {
+        var reference = new Reference
+        {
+            Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ProjectId = Ids.New(), Kind = ReferenceKind.VideoLink,
+            CapturedAt = Sample.Date, VideoChannel = channel,
+        };
+        var list = moments.Select(s => new VideoMoment { Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ReferenceId = reference.Id, OffsetSeconds = s }).ToList();
+        return new Store.ReferenceEntry(reference, null, [], 0, list);
+    }
+
+    [Fact]
+    public void AVideoShowsItsMomentCountElseItsChannel()
+    {
+        Assert.Equal("Video · 3 moments", ReferenceText.Details(Video("Scale Channel", 90, 120, 300)));
+        Assert.Equal("Video · 1 moment", ReferenceText.Details(Video(null, 90)));
+        Assert.Equal("Video · Scale Channel", ReferenceText.Details(Video("Scale Channel")));
+        Assert.Equal("Video", ReferenceText.Details(Video(null)));
+    }
+}
