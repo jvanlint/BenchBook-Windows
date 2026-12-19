@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "BenchBook",
+  "description": "__MSG_extensionDescription__",
+  "default_locale": "en",
+  "version": "1.0",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "benchbook@jvanlint.github.io",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"] }
+    }
+  },
+  "icons": {
+    "48": "icon-48.png",
+    "96": "icon-96.png",
+    "128": "icon-128.png",
+    "256": "icon-256.png",
+    "512": "icon-512.png"
+  },
+  "background": {
+    "scripts": ["capture.js", "background.js"]
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "__MSG_saveToBenchBook__",
+    "default_icon": {
+      "16": "toolbar-16.png",
+      "19": "toolbar-19.png",
+      "32": "toolbar-32.png",
+      "38": "toolbar-38.png"
+    }
+  },
+  "permissions": ["contextMenus", "nativeMessaging", "activeTab", "scripting"],
+  "host_permissions": ["<all_urls>"]
+}

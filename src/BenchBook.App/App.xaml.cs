@@ -11,6 +11,8 @@ namespace BenchBook.App;
 public partial class App : Application
 {
     private Window? _window;
+    /// <summary>Held while this library is open, so the browser helper doesn't start a second BenchBook.</summary>
+    private static Mutex? _running;
 
     public App()
     {
@@ -183,6 +185,12 @@ public partial class App : Application
             update = null;
         }
 
+        _running = new Mutex(false, Browser.BrowserHost.RunningName(location));
+        // Firefox finds the helper through the registry. A development package can't be
+        // started from Firefox, and a test library isn't where the helper looks.
+        if (!AppUpdates.IsPackaged && string.Equals(location.AppFolder, LibraryLocation.Default().AppFolder, StringComparison.OrdinalIgnoreCase))
+            _ = Task.Run(() => Browser.BrowserHost.Register(location));
+
         Services = new AppServices(location, store);
         var main = new MainWindow(Services, outcome);
         _window = main;
@@ -196,6 +204,9 @@ public partial class App : Application
             Services?.Dispose();
         };
         _window.Activate();
+        // Started by the browser helper: the browser stays in front and shows what was saved.
+        if (commandLine.Contains(Browser.BrowserHost.BackgroundArgument) && main.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter)
+            presenter.Minimize(false);
         // Shared items waiting from while BenchBook was closed are added now.
         Inbox.Start();
 

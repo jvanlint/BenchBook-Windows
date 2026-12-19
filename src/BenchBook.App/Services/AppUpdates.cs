@@ -50,7 +50,7 @@ public sealed partial class AppUpdates
 
     private static string? Runtime => UpdateFeed.Runtime(RuntimeInformation.ProcessArchitecture);
 
-    private static bool IsPackaged
+    internal static bool IsPackaged
     {
         get
         {

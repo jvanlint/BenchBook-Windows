@@ -1,0 +1,276 @@
+{
+  "extensionDescription": {
+    "message": "Save pages, images, PDFs and highlighted text to a BenchBook project.",
+    "description": "The extension's description in Firefox's Add-ons and Themes."
+  },
+  "saveToBenchBook": {
+    "message": "Save to BenchBook",
+    "description": "The toolbar button's name, and the heading of its panel."
+  },
+  "menuSavePage": {
+    "message": "Save Page to BenchBook",
+    "description": "Right-click menu item on a page."
+  },
+  "menuSaveImage": {
+    "message": "Save Image to BenchBook",
+    "description": "Right-click menu item on an image."
+  },
+  "menuSaveSelection": {
+    "message": "Save Selection to BenchBook",
+    "description": "Right-click menu item on selected text."
+  },
+  "menuSaveMoment": {
+    "message": "Save Moment to BenchBook",
+    "description": "Right-click menu item on a YouTube or Vimeo page: saves where the video is playing as a moment on it."
+  },
+  "saveMomentAt": {
+    "message": "Save the moment at $TIME$",
+    "description": "Checkbox in the toolbar panel on a video page. The time is where the video is playing.",
+    "placeholders": {
+      "time": {
+        "content": "$1",
+        "example": "12:34"
+      }
+    }
+  },
+  "openAVideo": {
+    "message": "Open a video to save a moment from it.",
+    "description": "Save Moment was chosen on a YouTube or Vimeo page that isn't a video, such as a channel."
+  },
+  "noVideoPosition": {
+    "message": "BenchBook couldn't find where the video is playing. Play it, then try again.",
+    "description": "Save Moment couldn't find a video on the page, or where it's playing."
+  },
+  "waitForTheAd": {
+    "message": "Wait for the ad to finish, then try again.",
+    "description": "Save Moment was chosen while YouTube was playing an advert."
+  },
+  "playToTheMoment": {
+    "message": "Play the video to the moment you want, then try again.",
+    "description": "Save Moment was chosen before the video had started."
+  },
+  "loading": {
+    "message": "Loading…",
+    "description": "Shown in the toolbar panel while it opens."
+  },
+  "openAWebPage": {
+    "message": "Open a web page to save it to BenchBook.",
+    "description": "Toolbar panel, when the tab isn't a web page."
+  },
+  "noProjects": {
+    "message": "There are no projects yet. Open BenchBook, make a project, then try again.",
+    "description": "Toolbar panel, when the library has no projects."
+  },
+  "couldNotBeReached": {
+    "message": "BenchBook couldn't be reached. Try again.",
+    "description": "When the notice in the page can't reach the extension."
+  },
+  "noAnswer": {
+    "message": "BenchBook didn't answer. Try again.",
+    "description": "When the BenchBook app gives no usable reply."
+  },
+  "unknownRequest": {
+    "message": "BenchBook didn't understand the request.",
+    "description": "An internal error between parts of the extension."
+  },
+  "somethingWentWrong": {
+    "message": "Something went wrong. Try again.",
+    "description": "An unexpected error."
+  },
+  "closeAndTryAgain": {
+    "message": "Something went wrong. Close this and try again.",
+    "description": "An unexpected error in the toolbar panel."
+  },
+  "save": {
+    "message": "Save",
+    "description": "Button."
+  },
+  "cancel": {
+    "message": "Cancel",
+    "description": "Button."
+  },
+  "close": {
+    "message": "Close",
+    "description": "The notice's close button."
+  },
+  "change": {
+    "message": "Change…",
+    "description": "Button on the notice after a save: change its project, tags or note."
+  },
+  "project": {
+    "message": "Project",
+    "description": "Form label."
+  },
+  "tags": {
+    "message": "Tags",
+    "description": "Form label."
+  },
+  "note": {
+    "message": "Note",
+    "description": "Form label."
+  },
+  "optional": {
+    "message": "Optional",
+    "description": "Placeholder in the note field."
+  },
+  "tagsPlaceholder": {
+    "message": "Optional, separated by commas",
+    "description": "Placeholder in the tags field."
+  },
+  "webPageFrom": {
+    "message": "Web page · $HOST$",
+    "description": "What the toolbar panel will save.",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "pdfFrom": {
+    "message": "PDF · $HOST$",
+    "description": "What the toolbar panel will save.",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "imageFrom": {
+    "message": "Image from $HOST$",
+    "description": "What was saved, in the notice.",
+    "placeholders": {
+      "host": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "quotedText": {
+    "message": "“$TEXT$”",
+    "description": "Saved text, quoted, in the notice.",
+    "placeholders": {
+      "text": {
+        "content": "$1",
+        "example": "Seat belts are Sutton harness"
+      }
+    }
+  },
+  "saving": {
+    "message": "Saving…",
+    "description": "Status while saving."
+  },
+  "savingToBenchBook": {
+    "message": "Saving to BenchBook…",
+    "description": "Status while saving."
+  },
+  "savedTo": {
+    "message": "Saved to $PROJECT$",
+    "description": "After a save.",
+    "placeholders": {
+      "project": {
+        "content": "$1",
+        "example": "F-16CJ Viper"
+      }
+    }
+  },
+  "savedToBenchBook": {
+    "message": "Saved to BenchBook",
+    "description": "After a save."
+  },
+  "sentToBenchBook": {
+    "message": "Sent to BenchBook",
+    "description": "When BenchBook will finish saving later."
+  },
+  "sentDetail": {
+    "message": "BenchBook will show what happened when it has saved it.",
+    "description": "Below “Sent to BenchBook”."
+  },
+  "alreadyIn": {
+    "message": "Already in $PROJECT$",
+    "description": "When it was saved before.",
+    "placeholders": {
+      "project": {
+        "content": "$1",
+        "example": "F-16CJ Viper"
+      }
+    }
+  },
+  "alreadyInThisProject": {
+    "message": "Already in this project",
+    "description": "When it was saved before."
+  },
+  "couldNotSave": {
+    "message": "Couldn't save",
+    "description": "Heading when a save fails."
+  },
+  "couldNotSaveTryAgain": {
+    "message": "Couldn't save. Try again.",
+    "description": "When a save fails for no known reason."
+  },
+  "couldNotSaveToBenchBook": {
+    "message": "Couldn't save to BenchBook",
+    "description": "The toolbar button's name after a save fails."
+  },
+  "couldNotSaveBecause": {
+    "message": "Couldn't save to BenchBook: $MESSAGE$",
+    "description": "The toolbar button's name after a save fails, with the reason.",
+    "placeholders": {
+      "message": {
+        "content": "$1",
+        "example": "The file was empty."
+      }
+    }
+  },
+  "changeWhereSaved": {
+    "message": "Change where it's saved",
+    "description": "Heading of the Change… panel after a save."
+  },
+  "saveToAnotherProject": {
+    "message": "Save to another project",
+    "description": "Heading of the Change… panel when it was already saved."
+  },
+  "downloadFailed": {
+    "message": "The file couldn't be downloaded. If this keeps happening, check that BenchBook is allowed on this website: in Firefox, open Add-ons and Themes, choose BenchBook, then Permissions.",
+    "description": "When an image or PDF can't be downloaded."
+  },
+  "downloadRefused": {
+    "message": "The website didn't allow the file to be downloaded (error $STATUS$).",
+    "description": "When the website refuses the download; the HTTP status code.",
+    "placeholders": {
+      "status": {
+        "content": "$1",
+        "example": "403"
+      }
+    }
+  },
+  "fileTooLarge": {
+    "message": "The file is too large to save. Files can be up to 200 MB.",
+    "description": "Download over the limit."
+  },
+  "fileEmpty": {
+    "message": "The file was empty.",
+    "description": "Download with nothing in it."
+  },
+  "onlyWebPages": {
+    "message": "Only web pages can be saved.",
+    "description": "Saving a page that isn't on the web."
+  },
+  "cannotSaveThis": {
+    "message": "BenchBook can't save this.",
+    "description": "Saving something of an unknown kind."
+  },
+  "couldNotReachBenchBook": {
+    "message": "Firefox couldn't reach BenchBook. Open BenchBook once, so Firefox can find it, then try again.",
+    "description": "When the extension can't talk to the BenchBook app."
+  },
+  "allowOnWebsites": {
+    "message": "Allow BenchBook on Websites",
+    "description": "Toolbar panel button, when Firefox hasn't let the extension read websites."
+  },
+  "allowOnWebsitesWhy": {
+    "message": "BenchBook needs to be allowed on websites to download images and PDFs and show what it saved.",
+    "description": "Toolbar panel, above the Allow button."
+  }
+}

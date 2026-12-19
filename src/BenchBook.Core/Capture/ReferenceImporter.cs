@@ -57,6 +57,33 @@ public sealed class ReferenceImporter(IStoreAccess store, LibraryLocation locati
 {
     public const int MaxTextLength = 100_000;
 
+    /// <summary>The project's name, or null if it's gone.</summary>
+    public string? ProjectName(string projectId) => store.With(s => s.Project(projectId))?.Name;
+
+    /// <summary>
+    /// Change… in the browser after a save: moves just-saved references to
+    /// <paramref name="projectId"/>, then adds the tags and the note (after any
+    /// note they have) to those now in it. A reference whose file the project
+    /// already has stays where it was, as a duplicate (CaptureCoordinator.swift).
+    /// </summary>
+    public List<CaptureOutcome> Amend(IReadOnlyList<string> referenceIds, string projectId, IReadOnlyList<string> tags, string? note) => store.With(s =>
+    {
+        if (s.Project(projectId) is null) throw CaptureException.ProjectNotFound();
+        if (s.ReferenceEntries(referenceIds).Count == 0) throw new CaptureException("What was saved is no longer in BenchBook.");
+        var transfer = ReferenceTransfer.Transfer(s, location, referenceIds, projectId, TransferMode.Move);
+        var outcomes = new List<CaptureOutcome>();
+        foreach (var entry in s.ReferenceEntries(referenceIds).Where(e => Ids.Comparer.Equals(e.Reference.ProjectId, projectId)))
+        {
+            var reference = entry.Reference;
+            if (!string.IsNullOrWhiteSpace(note))
+                reference.Note = string.IsNullOrWhiteSpace(reference.Note) ? note.Trim() : $"{reference.Note.Trim()}\n\n{note.Trim()}";
+            reference.UpdatedAt = IsoDate.Now();
+            if (s.UpdateReference(reference, entry.Tags.Select(t => t.Name).Concat(tags))) outcomes.Add(new CaptureOutcome.Added(reference));
+        }
+        outcomes.AddRange(transfer.Duplicates.Select(d => new CaptureOutcome.Duplicate(d.Reference, ReferenceText.FallbackTitle(d))));
+        return outcomes;
+    });
+
     /// <summary>Imports the items one by one. Ones that fail don't stop the rest.</summary>
     public List<CaptureOutcome> Import(IEnumerable<CapturedItem> items, string projectId, IReadOnlyList<string>? tags = null, string? note = null)
     {

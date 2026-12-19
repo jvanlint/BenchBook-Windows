@@ -37,6 +37,12 @@ public sealed class LibraryLocation
     /// <summary>The projects the share window lists, kept up to date by the app.</summary>
     public string ShareProjectsPath => Path.Combine(InboxFolder, "Projects.json");
 
+    /// <summary>What the app made of each capture from the browser, until the browser helper reads it.</summary>
+    public string CaptureResultsFolder => Path.Combine(InboxFolder, "Results");
+
+    /// <summary>The files that tell browsers where BenchBook's helper is.</summary>
+    public string BrowserFolder => Path.Combine(AppFolder, "Browser");
+
     /// <summary>The store and the files SQLite keeps beside it.</summary>
     public IEnumerable<string> StoreFiles => [StorePath, StorePath + "-wal", StorePath + "-shm"];
 

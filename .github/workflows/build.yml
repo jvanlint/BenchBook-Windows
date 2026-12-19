@@ -48,6 +48,9 @@ jobs:
       - name: Build the update feed tool
         run: dotnet build build/UpdateFeed -c Release
 
+      - name: Run the browser extension tests
+        run: node --test extension/tests/capture.test.js extension/tests/messages.test.js
+
   app:
     name: App (${{ matrix.platform }})
     runs-on: windows-latest

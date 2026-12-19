@@ -15,6 +15,7 @@ internal sealed class ShareInbox : IDisposable
     private readonly AppServices _services;
     private readonly DispatcherQueue _queue;
     private readonly CaptureInbox _inbox;
+    private readonly CaptureResultStore _results;
     private FileSystemWatcher? _watcher;
     private bool _importing;
     private bool _again;
@@ -25,6 +26,7 @@ internal sealed class ShareInbox : IDisposable
         _services = services;
         _queue = queue;
         _inbox = new CaptureInbox(services.Location.InboxFolder);
+        _results = new CaptureResultStore(services.Location.CaptureResultsFolder);
     }
 
     /// <summary>Runs on the UI thread with what to tell the user after an import, if anything.</summary>
@@ -36,6 +38,7 @@ internal sealed class ShareInbox : IDisposable
         {
             Directory.CreateDirectory(_inbox.Folder);
             _inbox.RemoveStaleStagingFolders(DateTimeOffset.UtcNow);
+            _results.RemoveStale(DateTimeOffset.UtcNow);
             _watcher = new FileSystemWatcher(_inbox.Folder) { NotifyFilter = NotifyFilters.DirectoryName, IncludeSubdirectories = false };
             _watcher.Created += (_, _) => _queue.TryEnqueue(Import);
             _watcher.Renamed += (_, _) => _queue.TryEnqueue(Import);
@@ -58,7 +61,8 @@ internal sealed class ShareInbox : IDisposable
     {
         try
         {
-            var projects = _services.WithStore(s => s.Projects());
+            var (projects, tags) = _services.WithStore(s => (s.Projects(), s.TagsByUsage().Select(t => t.Tag.Name).ToList()));
+            tags.Sort(NaturalComparer.Instance);
             var kits = Words.KitsByProject(_services);
             projects.Sort((a, b) => NaturalComparer.Instance.Compare(a.Name, b.Name));
             var directory = new ShareDirectory
@@ -66,6 +70,7 @@ internal sealed class ShareInbox : IDisposable
                 Projects = projects.Select(p => new ShareProject(p.Id, p.Name, Words.ProjectSummary(p, kits[p.Id].ToList()))).ToList(),
                 // The share window records the project last shared to in the same file.
                 ActiveProjectId = activeProjectId ?? ShareDirectory.Load(_services.Location.ShareProjectsPath).ActiveProjectId,
+                Tags = tags,
             };
             if (_published is not null && directory.Matches(_published)) return;
             directory.Save(_services.Location.ShareProjectsPath);
@@ -86,7 +91,7 @@ internal sealed class ShareInbox : IDisposable
             return;
         }
         _importing = true;
-        var outcomes = new List<CaptureOutcome>();
+        var outcomes = new List<(CaptureOutcome Outcome, bool FromBrowser)>();
         try
         {
             do
@@ -101,20 +106,22 @@ internal sealed class ShareInbox : IDisposable
         }
         if (outcomes.Count == 0) return;
 
-        _services.FetchLinkDetails(outcomes.OfType<CaptureOutcome.Added>()
+        _services.FetchLinkDetails(outcomes.Select(o => o.Outcome).OfType<CaptureOutcome.Added>()
             .Where(a => a.Reference.Kind is ReferenceKind.VideoLink or ReferenceKind.Webpage).Select(a => a.Reference.Id));
         _services.NotifyLibraryChanged();
-        if (ReferenceImporter.Report(outcomes) is { } report) Reported?.Invoke(this, report);
+        // The browser shows what happened itself, so only its failures are also reported here.
+        var reported = outcomes.Where(o => !o.FromBrowser || o.Outcome is CaptureOutcome.Failed).Select(o => o.Outcome).ToList();
+        if (ReferenceImporter.Report(reported) is { } report) Reported?.Invoke(this, report);
     }
 
-    private List<CaptureOutcome> ImportWaiting()
+    private List<(CaptureOutcome, bool)> ImportWaiting()
     {
         // Only one BenchBook imports at a time, if more than one is open.
         FileStream? lockFile = null;
         try
         {
             lockFile = new FileStream(Path.Combine(_inbox.Folder, ".import.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-            return _inbox.ImportPending(_services.Importer).Select(r => r.Outcome).ToList();
+            return _inbox.ImportPending(_services.Importer, _results).Select(r => (r.Outcome, r.FromBrowser)).ToList();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

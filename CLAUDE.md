@@ -306,9 +306,34 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
   left, so the table still fits the window; dragging its edge resizes the
   column after it. Widths are kept in `Settings.ColumnWidths` by table and
   column, and right-clicking the header offers Reset Column Widths.
-- **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
-  When it comes, it gains Save Moment on YouTube and Vimeo (Mac #97;
-  behaviour.md › Browser extension › Save Moment).
+- **Done, not yet signed:** the Firefox extension (#21; `extension\`,
+  `Browser\BrowserHost.cs`, `Core\Capture\BrowserCapture.cs`). The web part
+  is the Mac's `WebExtension/` as of Mac `6acc0d4`, in English only, with a
+  Firefox manifest (id `benchbook@jvanlint.github.io`), Ctrl+Return as well
+  as ⌘Return, Segoe UI, and a panel button that asks for site access when
+  Firefox has had it turned off. It has Save Moment (Mac #97). Copy later
+  Mac changes to it by hand, and run its tests with Node (`extension\README.md`).
+  - BenchBook.exe is the native messaging helper. `Program.cs` replaces the
+    XAML Main (`DISABLE_XAML_GENERATED_MAIN`), so when Firefox starts it with
+    the extension's id it answers through its input and output without
+    starting WinUI, and exits. It never opens the library: like the share
+    window, it reads `Inbox\Projects.json` (now with the library's tags) and
+    commits version 2 envelopes with `source: "browser"`, and `amends` for
+    Change…. An upload is a staging folder named by its id.
+  - The app writes a result for each browser envelope to `Inbox\Results\`,
+    which the helper waits up to 5 seconds for, and alerts only for the
+    browser's failures. If BenchBook isn't open (it holds a named mutex per
+    library), the helper starts it minimised with `--in-background`, outside
+    Firefox's job object when Firefox allows it.
+  - Each launch of an unpackaged build on the real library writes
+    `%LOCALAPPDATA%\BenchBook\Browser\com.jasonvanlint.benchbook.firefox.json`
+    and names it under `HKCU\Software\Mozilla\NativeMessagingHosts`. The
+    development package can't be started by Firefox, so it doesn't register.
+  - `build\Extension.ps1` makes the `.xpi`. Firefox needs it signed by
+    Mozilla: the user uploads it to addons.mozilla.org as unlisted.
+  - Not yet: a Settings or welcome link to get the extension (waiting for a
+    signed copy), and Chrome and Edge, which need a service worker instead of
+    background scripts, a store listing each, and their own registry key.
 
 ## Releasing
 

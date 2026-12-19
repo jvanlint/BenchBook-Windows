@@ -32,7 +32,10 @@ public sealed record EnvelopeItem(
 public sealed record CaptureEnvelope
 {
     public const string FileName = "envelope.json";
-    public const int CurrentVersion = 1;
+    /// <summary>Version 2 adds <see cref="Source"/> and <see cref="Amends"/>, as the Mac's version 2 does.</summary>
+    public const int CurrentVersion = 2;
+    /// <summary>The <see cref="Source"/> of an envelope from the browser extension.</summary>
+    public const string BrowserSource = "browser";
 
     public int Version { get; init; } = CurrentVersion;
     public required string Id { get; init; }
@@ -43,6 +46,12 @@ public sealed record CaptureEnvelope
     public IReadOnlyList<EnvelopeItem> Items { get; init; } = [];
     /// <summary>The page the files came from, such as the page an image was on, if known (as the Mac's version 2 envelopes say).</summary>
     public string? PageUrl { get; init; }
+    /// <summary>"browser" for the browser extension, which waits for a result. Null for the share window.</summary>
+    public string? Source { get; init; }
+    /// <summary>Change… in the browser: the references to move to the project and add the tags and note to. There are no items.</summary>
+    public IReadOnlyList<string>? Amends { get; init; }
+
+    public bool IsFromBrowser => Source == BrowserSource;
 
     /// <summary>An envelope item for a captured item whose file, if any, is already in the envelope's folder.</summary>
     public static EnvelopeItem ItemFor(CapturedItem item) => item switch
@@ -108,6 +117,19 @@ public sealed class CaptureInbox(string folder)
         return staging;
     }
 
+    /// <summary>
+    /// The staging folder named by <paramref name="id"/>, as a browser upload uses
+    /// across several messages. Null if the id isn't one, or the folder isn't
+    /// there and <paramref name="create"/> is false.
+    /// </summary>
+    public string? StagingFolderFor(string id, bool create)
+    {
+        if (Ids.Normalize(id) is not { } normalized) return null;
+        var staging = Path.Combine(StagingFolder, normalized);
+        if (create) Directory.CreateDirectory(staging);
+        return Directory.Exists(staging) && !IsLink(staging) ? staging : null;
+    }
+
     /// <summary>Writes the envelope into its staging folder, then moves the folder into the inbox.</summary>
     public void Commit(CaptureEnvelope envelope, string stagingFolder)
     {
@@ -155,21 +177,35 @@ public sealed class CaptureInbox(string folder)
     /// Imports every complete envelope, then removes its folder. One that can't be
     /// read, or is from a newer version of BenchBook, is left for later.
     /// </summary>
-    /// <returns>What happened to each item, by project.</returns>
-    public List<(string ProjectId, CaptureOutcome Outcome)> ImportPending(ReferenceImporter importer)
+    /// <param name="results">Where to leave what happened to envelopes from the browser, which waits for it.</param>
+    /// <returns>What happened to each item, by project, and whether it came from the browser.</returns>
+    public List<(string ProjectId, CaptureOutcome Outcome, bool FromBrowser)> ImportPending(ReferenceImporter importer, CaptureResultStore? results = null)
     {
-        var results = new List<(string, CaptureOutcome)>();
+        var imported = new List<(string, CaptureOutcome, bool)>();
         foreach (var envelopeFolder in PendingFolders())
         {
             if (Read(envelopeFolder) is not { } envelope || envelope.Version > CaptureEnvelope.CurrentVersion) continue;
-            var items = envelope.CapturedItems(envelopeFolder).OfType<CapturedItem>().ToList();
             var projectId = Ids.Normalize(envelope.ProjectId) ?? envelope.ProjectId;
-            foreach (var outcome in importer.Import(items, projectId, TagNames.Parse(string.Join(",", envelope.Tags)), Words(envelope.Note)))
-                results.Add((projectId, outcome));
+            var tags = TagNames.Parse(string.Join(",", envelope.Tags));
+            List<CaptureOutcome> outcomes;
+            string? failure = null;
+            if (envelope.Amends is { } amends)
+            {
+                // Change… in the browser: the browser shows what happened, so nothing is reported here.
+                try { results?.Write(CaptureResult.From(envelope.Id, importer.Amend(amends, projectId, tags, Words(envelope.Note)), importer.ProjectName(projectId))); }
+                catch (CaptureException error) { failure = error.Message; }
+                if (failure is not null) results?.Write(new CaptureResult(envelope.Id, CaptureResult.Failed, importer.ProjectName(projectId), failure));
+                Discard(envelopeFolder);
+                continue;
+            }
+            var items = envelope.CapturedItems(envelopeFolder).OfType<CapturedItem>().ToList();
+            outcomes = importer.Import(items, projectId, tags, Words(envelope.Note));
+            if (envelope.IsFromBrowser) results?.Write(CaptureResult.From(envelope.Id, outcomes, importer.ProjectName(projectId)));
+            foreach (var outcome in outcomes) imported.Add((projectId, outcome, envelope.IsFromBrowser));
             // Every item is now a saved reference, a duplicate or a reported failure.
             Discard(envelopeFolder);
         }
-        return results;
+        return imported;
     }
 
     /// <summary>Removes staging folders left for more than a day, e.g. by a share window that was closed mid-way.</summary>
@@ -195,6 +231,8 @@ public sealed record ShareDirectory
 {
     public IReadOnlyList<ShareProject> Projects { get; init; } = [];
     public string? ActiveProjectId { get; init; }
+    /// <summary>The library's tag names, which the browser extension suggests as you type.</summary>
+    public IReadOnlyList<string> Tags { get; init; } = [];
 
     public static ShareDirectory Load(string path)
     {
@@ -222,5 +260,5 @@ public sealed record ShareDirectory
         Projects.FirstOrDefault(p => Ids.Comparer.Equals(p.Id, ActiveProjectId))?.Id ?? Projects.FirstOrDefault()?.Id;
 
     public bool Matches(ShareDirectory other) =>
-        Projects.SequenceEqual(other.Projects) && Ids.Comparer.Equals(ActiveProjectId ?? "", other.ActiveProjectId ?? "");
+        Projects.SequenceEqual(other.Projects) && Tags.SequenceEqual(other.Tags) && Ids.Comparer.Equals(ActiveProjectId ?? "", other.ActiveProjectId ?? "");
 }
