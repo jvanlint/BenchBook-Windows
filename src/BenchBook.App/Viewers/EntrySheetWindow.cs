@@ -221,6 +221,9 @@ internal sealed partial class EntrySheetWindow : Window
         Grid.SetColumn(splitter, 1);
         grid.Children.Add(splitter);
 
+        // The page list outlives each redraw of the form: take it out of the last
+        // preview first, as an element can only have one parent.
+        if (_pages.Parent is ScrollViewer previous) previous.Content = null;
         var preview = new ScrollViewer
         {
             Content = _pages,
@@ -291,12 +294,16 @@ internal sealed partial class EntrySheetWindow : Window
         }
         box.TextChanged += (_, _) =>
         {
-            if (box.Text == (get() ?? "")) return;
-            set(box.Text);
+            var text = Lines(box.Text);
+            if (text == (get() ?? "")) return;
+            set(text);
             Changed();
         };
         return box;
     }
+
+    /// <summary>A text box's text with "\n" line breaks, as stored. WinUI's TextBox gives "\r".</summary>
+    private static string Lines(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     private StackPanel Form(EntrySheet sheet)
     {
@@ -352,8 +359,9 @@ internal sealed partial class EntrySheetWindow : Window
         workDone.TextChanged += (_, _) =>
         {
             // Until the user edits it, the list is made from the project and nothing is stored.
-            if (workDone.Text == (sheet.WorkDone ?? suggested)) return;
-            sheet.WorkDone = workDone.Text;
+            var text = Lines(workDone.Text);
+            if (text == (sheet.WorkDone ?? suggested)) return;
+            sheet.WorkDone = text;
             ShowWorkDone();
             Changed();
         };
@@ -427,12 +435,18 @@ internal sealed partial class EntrySheetWindow : Window
             if (assets.GetValueOrDefault(item.BuildPhotoId ?? item.ReferenceId!) is { } asset) _ = ShowThumbnail(thumbnail, asset);
             row.Children.Add(new Border { Child = thumbnail, CornerRadius = new CornerRadius(4), Width = 64, Height = 48, VerticalAlignment = VerticalAlignment.Center });
 
-            var caption = new TextBox { Text = item.Caption ?? "", PlaceholderText = "Caption", VerticalAlignment = VerticalAlignment.Center };
+            // A reference's caption starts as its note, which can have several lines.
+            var caption = new TextBox
+            {
+                Text = item.Caption ?? "", PlaceholderText = "Caption", VerticalAlignment = VerticalAlignment.Center,
+                AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+            };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(caption, "Caption");
             caption.TextChanged += (_, _) =>
             {
-                if (caption.Text == (item.Caption ?? "")) return;
-                item.Caption = caption.Text;
+                var text = Lines(caption.Text);
+                if (text == (item.Caption ?? "")) return;
+                item.Caption = text;
                 _changedItems.Add(item);
                 Changed();
             };
