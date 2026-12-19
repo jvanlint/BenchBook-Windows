@@ -62,8 +62,12 @@ try {
         Compress-Archive -Path $folder -DestinationPath $zip -CompressionLevel Optimal
     }
 
+    # The Firefox extension, as Mozilla signed it, goes with every release, so
+    # Settings' "Get the Firefox Extension" can always link to the latest one.
+    Copy-Item (Join-Path $PSScriptRoot "BenchBook-Firefox.xpi") $Output
+
     # So anyone can check a download is the one built here.
-    Get-ChildItem $Output -Filter *.zip | Sort-Object Name | ForEach-Object {
+    Get-ChildItem $Output -File | Where-Object Extension -in ".zip", ".xpi" | Sort-Object Name | ForEach-Object {
         "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
     } | Set-Content (Join-Path $Output "SHA256SUMS.txt") -Encoding ascii
 }

@@ -6,7 +6,9 @@
     Firefox only installs extensions Mozilla has signed. Upload the .xpi to
     addons.mozilla.org as an unlisted add-on, with your own developer account,
     and download the signed copy it gives back (CLAUDE.md, "Browser extension").
-    The tests aren't included.
+    The tests and the read-me aren't included. Raise the version in
+    extension\manifest.json first: Mozilla takes each version once. Then put
+    the signed copy in build\BenchBook-Firefox.xpi, which every release attaches.
 
 .EXAMPLE
     .\build\Extension.ps1
@@ -26,7 +28,7 @@ if (Test-Path $xpi) { Remove-Item $xpi }
 $zip = [System.IO.Compression.ZipFile]::Open($xpi, 'Create')
 try {
     Get-ChildItem $source -Recurse -File |
-        Where-Object { $_.FullName.Substring($source.Length + 1) -notmatch '^tests[\\/]' } |
+        Where-Object { $_.FullName.Substring($source.Length + 1) -notmatch '^(tests[\\/]|README\.md$)' } |
         ForEach-Object {
             $name = $_.FullName.Substring($source.Length + 1).Replace('\', '/')
             [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $name, 'Optimal') | Out-Null

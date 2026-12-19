@@ -306,7 +306,7 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
   left, so the table still fits the window; dragging its edge resizes the
   column after it. Widths are kept in `Settings.ColumnWidths` by table and
   column, and right-clicking the header offers Reset Column Widths.
-- **Done, not yet signed:** the Firefox extension (#21; `extension\`,
+- **Done:** the Firefox extension (#21; `extension\`,
   `Browser\BrowserHost.cs`, `Core\Capture\BrowserCapture.cs`). The web part
   is the Mac's `WebExtension/` as of Mac `6acc0d4`, in English only, with a
   Firefox manifest (id `benchbook@jvanlint.github.io`), Ctrl+Return as well
@@ -329,11 +329,19 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
     `%LOCALAPPDATA%\BenchBook\Browser\com.jasonvanlint.benchbook.firefox.json`
     and names it under `HKCU\Software\Mozilla\NativeMessagingHosts`. The
     development package can't be started by Firefox, so it doesn't register.
-  - `build\Extension.ps1` makes the `.xpi`. Firefox needs it signed by
-    Mozilla: the user uploads it to addons.mozilla.org as unlisted.
-  - Not yet: a Settings or welcome link to get the extension (waiting for a
-    signed copy), and Chrome and Edge, which need a service worker instead of
-    background scripts, a store listing each, and their own registry key.
+  - Signed by Mozilla as an unlisted add-on (version 1.0, provisionally
+    approved on 2026-12-20, in the user's own developer account). The signed
+    copy is `build\BenchBook-Firefox.xpi`; `build\Release.ps1` attaches it to
+    every release, and Settings › Browser Extension › Get the Firefox
+    Extension links to `releases/latest/download/BenchBook-Firefox.xpi` (#22).
+  - A new version: raise `version` in `extension\manifest.json` (Mozilla
+    takes each once), run `build\Extension.ps1`, and the user uploads the
+    `.xpi` to addons.mozilla.org and puts the signed copy in
+    `build\BenchBook-Firefox.xpi`. Mozilla reformats `manifest.json` when it
+    signs; nothing else changes.
+  - Not yet: Chrome and Edge, which need a service worker instead of
+    background scripts, a store listing each, and their own registry key. The
+    Mac would need its own Firefox helper (the extension is the same).
 
 ## Releasing
 
@@ -352,6 +360,9 @@ would need a paid OV certificate with cloud signing.
   tests, builds the zips and makes a **draft** release, marked as a
   pre-release for 0.x. The user publishes it. Run by hand, it keeps the zips as
   a workflow artifact instead.
+- Notes written for a version go in `build\notes\<version>.md`. The
+  workflow puts them at the top of Changes, which the update window also
+  shows, so they're where to tell existing users what to do.
 - Versions follow the Mac's: decided with the user on 2026-11-25, starting
   with 1.3.0, which matches Mac 1.3.0 (0.x releases came before).
 - Day-to-day builds stay MSIX (`Package.appxmanifest`, development package).

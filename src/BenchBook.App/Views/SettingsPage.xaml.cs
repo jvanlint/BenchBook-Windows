@@ -50,6 +50,12 @@ public sealed partial class SettingsPage : Page
     // The daily check or the second launch's question can change these while the page shows.
     private void Updates_BusyChanged(object? sender, EventArgs e) => ViewModel.RefreshUpdates();
 
+    /// <summary>The signed extension, attached to every release (build\Release.ps1).</summary>
+    internal static readonly Uri FirefoxExtensionUrl = new("https://github.com/jvanlint/BenchBook-Windows/releases/latest/download/BenchBook-Firefox.xpi");
+
+    private async void FirefoxExtension_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(FirefoxExtensionUrl);
+
     private async void CheckNow_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel.Services.Updates is { } updates) await updates.CheckNowAsync();

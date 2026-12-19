@@ -31,6 +31,22 @@
                 </Grid>
             </Border>
 
+            <TextBlock Text="Browser Extension" Style="{StaticResource SectionHeaderStyle}" />
+            <Border Style="{StaticResource CardStyle}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Save to BenchBook from Firefox" TextWrapping="Wrap" />
+                        <TextBlock Style="{StaticResource CardDescriptionStyle}"
+                                   Text="Save pages, images, PDFs, highlighted text and video moments to a project from Firefox's right-click menu or toolbar button. Get the extension, then drag the downloaded file onto a Firefox window and choose Add. BenchBook tells Firefox where to find it each time BenchBook opens." />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Get the Firefox Extension" Click="FirefoxExtension_Click" />
+                </Grid>
+            </Border>
+
             <TextBlock Text="Updates" Style="{StaticResource SectionHeaderStyle}" />
             <Border Style="{StaticResource CardStyle}">
                 <Grid ColumnSpacing="16" RowSpacing="12">

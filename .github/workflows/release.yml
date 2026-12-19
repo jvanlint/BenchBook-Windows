@@ -83,11 +83,14 @@ jobs:
           $previous = git describe --tags --abbrev=0 @skip "${{ github.ref_name }}^" 2>$null
           $range = if ($LASTEXITCODE -eq 0 -and $previous) { "$previous..${{ github.ref_name }}" } else { "${{ github.ref_name }}" }
           $changes = git log $range --no-merges --pretty=format:"- %s"
+          # Notes written for this version, if any, come first. They're in the update window too.
+          $written = if (Test-Path "build/notes/${{ steps.version.outputs.value }}.md") { (Get-Content "build/notes/${{ steps.version.outputs.value }}.md" -Raw).Trim() + "`n`n" } else { "" }
           @"
           ## Download
 
           - **Most PCs:** BenchBook-${{ steps.version.outputs.value }}-win-x64.zip
           - **Arm PCs** (e.g. Surface Pro X, Copilot+ PCs): BenchBook-${{ steps.version.outputs.value }}-win-arm64.zip
+          - **Firefox extension:** BenchBook-Firefox.xpi. Drag it onto a Firefox window and choose **Add**.
 
           Unzip it, open the BenchBook folder and run BenchBook.exe. This download isn't signed, so the first
           time Windows may say "Windows protected your PC": choose **More info**, then **Run anyway**.
@@ -97,7 +100,7 @@ jobs:
 
           ## Changes
 
-          $($changes -join "`n")
+          $written$($changes -join "`n")
           "@ -replace '(?m)^          ', '' | Set-Content notes.md -Encoding utf8
 
       # The feeds that tell copies of BenchBook about this version, signed with the
