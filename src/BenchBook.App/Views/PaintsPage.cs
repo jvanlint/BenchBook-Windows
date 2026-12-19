@@ -14,6 +14,9 @@ namespace BenchBook.App.Views;
 /// <summary>The paint catalogue (screens.md, "Paints catalogue").</summary>
 internal sealed partial class PaintsPage : Page
 {
+    private static readonly (string Title, string? SortKey)[] HeaderColumns =
+        [("", null), ("Brand", "brand"), ("Range", "range"), ("Code", "code"), ("Name", "name"), ("Standard", "standard"), ("Match", "match"), ("Type", "type"), ("Owned", null), ("Projects", null)];
+    private static readonly string[] Titles = HeaderColumns.Select(c => c.Title).ToArray();
     private static readonly string[] Widths = ["24", "1*", "1*", "90", "1.5*", "1*", "0.8*", "1*", "60", "1*"];
 
     private readonly AppServices _services;
@@ -24,6 +27,7 @@ internal sealed partial class PaintsPage : Page
     private readonly ToggleButton _ownedOnly = new() { Content = "Owned Only" };
     private readonly ContentControl _header = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ListView _list;
+    private readonly ColumnLayout _layout;
     private readonly StackPanel _empty = new() { Spacing = 8, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
 
     private List<Paint> _paints = [];
@@ -40,6 +44,7 @@ internal sealed partial class PaintsPage : Page
     {
         _services = services;
         _list = TableRows.List(FillRow);
+        _layout = new ColumnLayout(services, "paints", _list);
         _list.DoubleTapped += async (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is Paint paint) await Edit(paint);
@@ -174,14 +179,13 @@ internal sealed partial class PaintsPage : Page
             ? $"{sorted.Count:N0} of {_paints.Count:N0} paints · {owned:N0} owned"
             : $"{_paints.Count:N0} {(_paints.Count == 1 ? "paint" : "paints")} · {owned:N0} owned";
 
-        _header.Content = TableRows.Header(Widths,
-            [("", null), ("Brand", "brand"), ("Range", "range"), ("Code", "code"), ("Name", "name"), ("Standard", "standard"), ("Match", "match"), ("Type", "type"), ("Owned", null), ("Projects", null)],
+        _header.Content = TableRows.Header(_layout.Widths(Titles, Widths), HeaderColumns,
             _sortKey, _ascending, key =>
             {
                 _ascending = _sortKey != key || !_ascending;
                 _sortKey = key;
                 Apply();
-            });
+            }, _layout);
 
         ShowEmpty(sorted.Count == 0, filtered);
         if (select is not null && sorted.FirstOrDefault(p => Ids.Comparer.Equals(p.Id, select)) is { } chosen)
@@ -309,7 +313,7 @@ internal sealed partial class PaintsPage : Page
     {
         var paint = (Paint)item;
         grid.DataContext = paint;
-        TableRows.Columns(grid, Widths);
+        TableRows.Columns(grid, _layout.Widths(Titles, Widths));
         TableRows.Cell(grid, PaintSwatch.Make(paint), 0);
         TableRows.Cell(grid, TableRows.Text(paint.Brand), 1);
         TableRows.Cell(grid, TableRows.Text(paint.Range, secondary: true), 2);

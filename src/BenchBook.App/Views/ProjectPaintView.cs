@@ -19,6 +19,7 @@ internal sealed partial class ProjectPaintView : UserControl
     private readonly Project _project;
     private readonly StackPanel _summary = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
     private readonly ListView _list;
+    private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
     private readonly StackPanel _empty = new() { Spacing = 10, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private PaintCatalogue _catalogue = new([], [], []);
@@ -29,12 +30,14 @@ internal sealed partial class ProjectPaintView : UserControl
         _services = services;
         _project = project;
         _list = TableRows.List(FillRow);
+        _layout = new ColumnLayout(services, "projectPaint", _list);
         _list.ContextRequested += List_ContextRequested;
         _list.KeyDown += async (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; await Remove(Selected()); }
         };
-        _header = TableRows.Header(Widths, [("", null), ("Paint", null), ("Standard", null), ("Code", null), ("Used For", null), ("Notes", null), ("Owned", null)], null, true, null);
+        (string Title, string? SortKey)[] columns = [("", null), ("Paint", null), ("Standard", null), ("Code", null), ("Used For", null), ("Notes", null), ("Owned", null)];
+        _header = TableRows.Header(_layout.Widths(columns.Select(c => c.Title).ToArray(), Widths), columns, null, true, null, _layout);
 
         var addColour = new Button { Content = "Add Colour…" };
         ToolTipService.SetToolTip(addColour, "Add a colour from the painting guide, such as FS 36270");
@@ -147,7 +150,7 @@ internal sealed partial class ProjectPaintView : UserControl
     {
         var row = (ProjectPaint)item;
         grid.DataContext = row;
-        TableRows.Columns(grid, Widths);
+        TableRows.Columns(grid, _layout.Current);
         var paint = _catalogue.Paint(row.PaintId);
         TableRows.Cell(grid, PaintSwatch.Make(paint), 0);
         if (paint is not null)

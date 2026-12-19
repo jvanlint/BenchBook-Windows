@@ -20,6 +20,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
     private readonly Project _project;
     private readonly TextBlock _summary = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
     private readonly ListView _list;
+    private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
     private readonly StackPanel _empty = new() { Spacing = 10, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private Dictionary<string, Asset> _assets = [];
@@ -29,6 +30,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
         _services = services;
         _project = project;
         _list = TableRows.List(FillRow);
+        _layout = new ColumnLayout(services, "projectAftermarket", _list);
         _list.DoubleTapped += async (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is AftermarketItem item) await Edit(item);
@@ -38,7 +40,8 @@ internal sealed partial class ProjectAftermarketView : UserControl
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; await Delete(Selected()); }
         };
-        _header = TableRows.Header(Widths, [("Picture", null), ("Part", null), ("Type", null), ("Material", null), ("Scale or Fits", null), ("Status", null), ("Link", null)], null, true, null);
+        (string Title, string? SortKey)[] columns = [("Picture", null), ("Part", null), ("Type", null), ("Material", null), ("Scale or Fits", null), ("Status", null), ("Link", null)];
+        _header = TableRows.Header(_layout.Widths(columns.Select(c => c.Title).ToArray(), Widths), columns, null, true, null, _layout);
 
         var add = new Button { Content = "Add Part…" };
         ToolTipService.SetToolTip(add, "Add decals, resin or other parts for this build");
@@ -108,7 +111,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
     {
         var item = (AftermarketItem)value;
         grid.DataContext = item;
-        TableRows.Columns(grid, Widths);
+        TableRows.Columns(grid, _layout.Current);
 
         var picture = new Grid { Width = 40, Height = 40, CornerRadius = new CornerRadius(4), Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] };
         picture.Children.Add(new FontIcon { Glyph = "\uE7B8", FontSize = 16, Foreground = (Brush)Application.Current.Resources["TextFillColorTertiaryBrush"] });

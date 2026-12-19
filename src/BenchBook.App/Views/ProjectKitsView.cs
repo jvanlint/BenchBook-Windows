@@ -19,6 +19,7 @@ internal sealed partial class ProjectKitsView : UserControl
     private readonly Action _changed;
     private readonly TextBlock _summary = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
     private readonly ListView _list;
+    private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
     private readonly StackPanel _top;
     private readonly StackPanel _empty = new() { Spacing = 10, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -30,6 +31,7 @@ internal sealed partial class ProjectKitsView : UserControl
         _project = project;
         _changed = changed;
         _list = TableRows.List(FillRow);
+        _layout = new ColumnLayout(services, "projectKits", _list);
         _list.DoubleTapped += async (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is Kit kit) await Edit(kit);
@@ -40,7 +42,8 @@ internal sealed partial class ProjectKitsView : UserControl
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; Remove(Selected()); }
         };
-        _header = TableRows.Header(Widths, [("Picture", null), ("Kit", null), ("Scale", null), ("Status", null), ("Link", null)], null, true, null);
+        (string Title, string? SortKey)[] columns = [("Picture", null), ("Kit", null), ("Scale", null), ("Status", null), ("Link", null)];
+        _header = TableRows.Header(_layout.Widths(columns.Select(c => c.Title).ToArray(), Widths), columns, null, true, null, _layout);
 
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -115,7 +118,7 @@ internal sealed partial class ProjectKitsView : UserControl
     {
         var kit = (Kit)value;
         grid.DataContext = kit;
-        TableRows.Columns(grid, Widths);
+        TableRows.Columns(grid, _layout.Current);
         TableRows.Cell(grid, KitViews.Picture(_services, kit.PictureAssetId), 0);
         var name = TableRows.Cell(grid, TableRows.TwoLines(kit.Name, KitText.BrandAndNumber(kit)), 1);
         if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, notes);

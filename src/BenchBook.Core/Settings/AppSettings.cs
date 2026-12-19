@@ -20,6 +20,8 @@ public sealed class AppSettings
     public string ProjectSort { get; set; } = Projects.ProjectSort.Name;
     /// <summary>Columns hidden on the Kits screen, by key.</summary>
     public List<string> HiddenKitColumns { get; set; } = [];
+    /// <summary>Column widths the user dragged, in pixels, by table and then column. Windows only.</summary>
+    public Dictionary<string, Dictionary<string, double>> ColumnWidths { get; set; } = [];
     public DateTimeOffset? LastBackup { get; set; }
     /// <summary>Whether BenchBook checks for updates once a day; null until the user's been asked, on the second launch.</summary>
     public bool? CheckForUpdatesAutomatically { get; set; }

@@ -298,6 +298,14 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
   (`Services\Feedback.cs`).
 - **Done:** a video's tile shows its moment count, else its channel (#17,
   Mac #100; `ReferenceText.Details`).
+- **Windows only, not in the spec yet:** resizable table columns (#19,
+  `ColumnLayout` in `Views\TableRows.cs`). In the Kits and Paints screens
+  and a project's Kits, Paint and Aftermarket tabs, the edge of each titled
+  column in the header can be dragged, as in File Explorer. The widest
+  flexible column (Name, Kit, Paint, Part) keeps taking up the space that's
+  left, so the table still fits the window; dragging its edge resizes the
+  column after it. Widths are kept in `Settings.ColumnWidths` by table and
+  column, and right-clicking the header offers Reset Column Widths.
 - **Not yet:** the Edge and Chrome extension the spec plans for a later phase.
   When it comes, it gains Save Moment on YouTube and Vimeo (Mac #97;
   behaviour.md › Browser extension › Save Moment).

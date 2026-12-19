@@ -42,6 +42,7 @@ internal sealed partial class KitsPage : Page
     private readonly DropDownButton _show = new();
     private readonly ContentControl _header = new() { HorizontalContentAlignment = HorizontalAlignment.Stretch };
     private readonly ListView _list;
+    private readonly ColumnLayout _layout;
     private readonly StackPanel _empty = new() { Spacing = 8, MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 60, 0, 0) };
 
     private List<Kit> _kits = [];
@@ -54,6 +55,7 @@ internal sealed partial class KitsPage : Page
     {
         _services = services;
         _list = TableRows.List(FillRow);
+        _layout = new ColumnLayout(services, "kits", _list);
         _list.DoubleTapped += async (_, e) =>
         {
             if ((e.OriginalSource as FrameworkElement)?.DataContext is Kit kit) await Edit(kit);
@@ -167,13 +169,14 @@ internal sealed partial class KitsPage : Page
         _count.Text = notOwned > 0 ? $"{counted} · {notOwned:N0} not owned" : counted;
 
         var columns = Visible;
-        var header = TableRows.Header(columns.Select(c => c.Width).ToArray(), columns.Select(c => (c.Title, c.Sorts ? c.Key : null)).ToArray(),
+        var header = TableRows.Header(_layout.Widths(columns.Select(c => c.Key).ToArray(), columns.Select(c => c.Width).ToArray()),
+            columns.Select(c => (c.Title, c.Sorts ? c.Key : null)).ToArray(),
             _sortKey, _ascending, key =>
             {
                 _ascending = _sortKey != key || !_ascending;
                 _sortKey = key;
                 Apply();
-            });
+            }, _layout);
         header.ContextRequested += Header_ContextRequested;
         _header.Content = header;
 
@@ -246,6 +249,8 @@ internal sealed partial class KitsPage : Page
             };
             menu.Items.Add(item);
         }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(_layout.ResetItem());
         if (args.TryGetPosition(sender, out var point)) menu.ShowAt(sender, new FlyoutShowOptions { Position = point });
         else menu.ShowAt((FrameworkElement)sender);
     }
@@ -288,7 +293,7 @@ internal sealed partial class KitsPage : Page
         var kit = (Kit)item;
         grid.DataContext = kit;
         var columns = Visible;
-        TableRows.Columns(grid, columns.Select(c => c.Width).ToArray());
+        TableRows.Columns(grid, _layout.Widths(columns.Select(c => c.Key).ToArray(), columns.Select(c => c.Width).ToArray()));
         for (var i = 0; i < columns.Length; i++)
             if (Cell(kit, columns[i].Key) is { } cell) TableRows.Cell(grid, cell, i);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{KitText.DisplayName(kit)}, {KitText.StatusOrNotOwned(kit)}");

@@ -84,12 +84,16 @@ public class MaintenanceTests
         Assert.Equal(ProjectStatus.Researching, defaults.NewProjectStatus);
         Assert.Null(defaults.LastBackup);
 
+        Assert.Empty(defaults.ColumnWidths);
+
         defaults.FetchLinkDetails = false;
         defaults.LastBackup = Sample.Date;
+        defaults.ColumnWidths["kits"] = new() { ["scale"] = 72, ["project"] = 140 };
         defaults.Save(path);
         var loaded = AppSettings.Load(path);
         Assert.False(loaded.FetchLinkDetails);
         Assert.Equal(Sample.Date, loaded.LastBackup);
+        Assert.Equal(140, loaded.ColumnWidths["kits"]["project"]); // Dragged column widths (#19).
     }
 
     [Fact]
