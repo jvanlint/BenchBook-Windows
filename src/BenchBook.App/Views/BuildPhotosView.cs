@@ -257,8 +257,13 @@ internal sealed partial class BuildPhotosView : UserControl
                 chips.Children.Add(new Border
                 {
                     Background = new SolidColorBrush(Windows.UI.Color.FromArgb(48, color.R, color.G, color.B)), BorderBrush = new SolidColorBrush(color),
-                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Padding = new Thickness(7, 1, 7, 1),
-                    Child = new TextBlock { Text = tag.Name, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"] },
+                    BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(9), Height = 18, Padding = new Thickness(7, 0, 7, 0),
+                    // Tight text centred in a fixed height, so it sits in the middle of the pill.
+                    Child = new TextBlock
+                    {
+                        Text = tag.Name, Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+                        TextLineBounds = TextLineBounds.Tight, VerticalAlignment = VerticalAlignment.Center,
+                    },
                 });
             }
             tile.Children.Add(chips);

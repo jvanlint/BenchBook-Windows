@@ -210,8 +210,11 @@ public sealed partial class ReferencesView : UserControl
             var chip = new ToggleButton
             {
                 IsChecked = isOn,
-                Content = tag.Name,
-                Padding = new Thickness(10, 3, 10, 3),
+                // Tight text centred in a fixed height, so it sits in the middle of the pill.
+                Content = new TextBlock { Text = tag.Name, TextLineBounds = TextLineBounds.Tight, VerticalAlignment = VerticalAlignment.Center },
+                Height = 28,
+                Padding = new Thickness(10, 0, 10, 0),
+                VerticalContentAlignment = VerticalAlignment.Center,
                 CornerRadius = new CornerRadius(12),
                 BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(color),
                 Background = isOn ? null : new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(40, color.R, color.G, color.B)),

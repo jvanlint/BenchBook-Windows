@@ -90,8 +90,9 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="vm:TagChip">
-                                    <Border Background="{x:Bind Fill}" BorderBrush="{x:Bind Stroke}" BorderThickness="1" CornerRadius="9" Padding="7,1">
-                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}" />
+                                    <!-- Tight text centred in a fixed height, so it sits in the middle of the pill. -->
+                                    <Border Background="{x:Bind Fill}" BorderBrush="{x:Bind Stroke}" BorderThickness="1" CornerRadius="9" Height="18" Padding="7,0">
+                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource CaptionTextBlockStyle}" TextLineBounds="Tight" VerticalAlignment="Center" />
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
