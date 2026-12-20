@@ -49,7 +49,7 @@ jobs:
         run: dotnet build build/UpdateFeed -c Release
 
       - name: Run the browser extension tests
-        run: node --test extension/tests/capture.test.js extension/tests/messages.test.js
+        run: node --test extension/tests/capture.test.js extension/tests/messages.test.js extension/tests/chromium.test.js
 
   app:
     name: App (${{ matrix.platform }})

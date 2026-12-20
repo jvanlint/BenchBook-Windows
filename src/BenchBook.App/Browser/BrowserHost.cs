@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace BenchBook.App.Browser;
 
 /// <summary>
-/// BenchBook's side of the browser extension. Firefox starts BenchBook.exe as
+/// BenchBook's side of the browser extension. Firefox, Edge and Chrome start BenchBook.exe as
 /// its native messaging helper, which answers the extension through its input
 /// and output and exits; it never opens the library or shows a window. The
 /// running app imports what it leaves in the inbox, as the Mac's Safari
@@ -20,6 +20,19 @@ internal static partial class BrowserHost
 
     /// <summary>The Firefox extension's id (extension\manifest.json).</summary>
     public const string FirefoxExtensionId = "benchbook@jvanlint.github.io";
+
+    /// <summary>
+    /// The Edge and Chrome extension's ids. The first is the test copy's, fixed by the public key in
+    /// extension\chromium\test-key.txt. Each store gives the extension its own id, added here once known.
+    /// </summary>
+    public static readonly string[] ChromiumExtensionIds = ["dgfhafdhlhjcjelmfhppkpoahcmniinm"];
+
+    /// <summary>Where Edge and Chrome look for the current user's helpers.</summary>
+    private static readonly string[] ChromiumRegistryKeys =
+    [
+        @"Software\Microsoft\Edge\NativeMessagingHosts",
+        @"Software\Google\Chrome\NativeMessagingHosts",
+    ];
 
     /// <summary>Started by BenchBook's helper: open minimised, so the browser stays in front.</summary>
     public const string BackgroundArgument = "--in-background";
@@ -66,7 +79,7 @@ internal static partial class BrowserHost
             return;
         }
         if (Environment.ProcessPath is not { } exe) return;
-        // Firefox ends its helper's processes with it, so BenchBook leaves that group
+        // The browser may end its helper's processes with it, so BenchBook leaves that group
         // when it's allowed to. If not, it starts in it and still imports what was sent.
         if (!StartOutsideJob(exe, BackgroundArgument))
         {
@@ -76,7 +89,7 @@ internal static partial class BrowserHost
     }
 
     /// <summary>
-    /// Tells Firefox where the helper is: a manifest in %LOCALAPPDATA%\BenchBook\Browser,
+    /// Tells Firefox, Edge and Chrome where the helper is: manifests in %LOCALAPPDATA%\BenchBook\Browser,
     /// named in the current user's registry, so it needs no administrator rights.
     /// Done at each launch, as an update or a moved folder changes the path.
     /// </summary>
@@ -86,24 +99,36 @@ internal static partial class BrowserHost
         try
         {
             Directory.CreateDirectory(location.BrowserFolder);
-            var manifestPath = Path.Combine(location.BrowserFolder, $"{HostName}.firefox.json");
-            var manifest = new JsonObject
-            {
-                ["name"] = HostName,
-                ["description"] = "BenchBook",
-                ["path"] = exe,
-                ["type"] = "stdio",
-                ["allowed_extensions"] = new JsonArray(FirefoxExtensionId),
-            }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
-            if (!File.Exists(manifestPath) || File.ReadAllText(manifestPath) != manifest) File.WriteAllText(manifestPath, manifest);
-
-            using var key = Registry.CurrentUser.CreateSubKey($@"Software\Mozilla\NativeMessagingHosts\{HostName}");
-            if (key.GetValue(null) as string != manifestPath) key.SetValue(null, manifestPath);
+            var firefox = WriteManifest(location, "firefox", exe, "allowed_extensions", [FirefoxExtensionId]);
+            Name(@"Software\Mozilla\NativeMessagingHosts", firefox);
+            var chromium = WriteManifest(location, "chromium", exe, "allowed_origins", [.. ChromiumExtensionIds.Select(id => $"chrome-extension://{id}/")]);
+            foreach (var key in ChromiumRegistryKeys) Name(key, chromium);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {
             App.LogError(error);
         }
+    }
+
+    private static string WriteManifest(LibraryLocation location, string browser, string exe, string allowedName, string[] allowed)
+    {
+        var path = Path.Combine(location.BrowserFolder, $"{HostName}.{browser}.json");
+        var manifest = new JsonObject
+        {
+            ["name"] = HostName,
+            ["description"] = "BenchBook",
+            ["path"] = exe,
+            ["type"] = "stdio",
+            [allowedName] = new JsonArray([.. allowed.Select(a => (JsonNode)a)]),
+        }.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
+        if (!File.Exists(path) || File.ReadAllText(path) != manifest) File.WriteAllText(path, manifest);
+        return path;
+    }
+
+    private static void Name(string browserKey, string manifestPath)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey($@"{browserKey}\{HostName}");
+        if (key.GetValue(null) as string != manifestPath) key.SetValue(null, manifestPath);
     }
 
     private static bool StartOutsideJob(string exe, string argument)

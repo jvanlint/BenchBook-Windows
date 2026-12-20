@@ -186,8 +186,8 @@ public partial class App : Application
         }
 
         _running = new Mutex(false, Browser.BrowserHost.RunningName(location));
-        // Firefox finds the helper through the registry. A development package can't be
-        // started from Firefox, and a test library isn't where the helper looks.
+        // Browsers find the helper through the registry. A development package can't be
+        // started from a browser, and a test library isn't where the helper looks.
         if (!AppUpdates.IsPackaged && string.Equals(location.AppFolder, LibraryLocation.Default().AppFolder, StringComparison.OrdinalIgnoreCase))
             _ = Task.Run(() => Browser.BrowserHost.Register(location));
 

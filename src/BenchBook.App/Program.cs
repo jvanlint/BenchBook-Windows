@@ -4,7 +4,7 @@ namespace BenchBook.App;
 
 /// <summary>
 /// BenchBook's own Main, in place of the one XAML generates
-/// (DISABLE_XAML_GENERATED_MAIN), so the browser helper can answer Firefox
+/// (DISABLE_XAML_GENERATED_MAIN), so the browser helper can answer Firefox, Edge and Chrome
 /// before WinUI starts, and without a window.
 /// </summary>
 public static class Program

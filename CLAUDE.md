@@ -339,9 +339,23 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
     `.xpi` to addons.mozilla.org and puts the signed copy in
     `build\BenchBook-Firefox.xpi`. Mozilla reformats `manifest.json` when it
     signs; nothing else changes.
-  - Not yet: Chrome and Edge, which need a service worker instead of
-    background scripts, a store listing each, and their own registry key. The
-    Mac would need its own Firefox helper (the extension is the same).
+  - Edge and Chrome (#23): the same code. `build\Extension.ps1` makes
+    `BenchBook-Chromium-<version>.zip` (for both stores) from Firefox's
+    manifest, with `chromium\service-worker.js` loading the background
+    scripts, and `BenchBook-Chromium-test\`, unpacked, with the public key in
+    `extension\chromium\test-key.txt` for a fixed test id. No private key is
+    kept. BenchBook writes `com.jasonvanlint.benchbook.chromium.json`, with
+    `allowed_origins` from `BrowserHost.ChromiumExtensionIds`, and names it
+    under `HKCU\Software\Microsoft\Edge\NativeMessagingHosts` and
+    `HKCU\Software\Google\Chrome\NativeMessagingHosts`.
+  - Each store gives the extension its own id, shown once the zip is
+    uploaded as a draft. Add each to `ChromiumExtensionIds` and release
+    BenchBook before the store listing goes live, then add Get the Edge
+    Extension and Get the Chrome Extension to Settings with the store pages.
+    Not yet listed in either store as of 2026-12-20.
+  - Other Chrome-based browsers (Brave, Vivaldi, Opera) would need their own
+    registry keys. The Mac would need its own Firefox helper (the extension
+    is the same).
 
 ## Releasing
 
