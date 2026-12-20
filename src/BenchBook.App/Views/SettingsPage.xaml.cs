@@ -53,6 +53,12 @@ public sealed partial class SettingsPage : Page
     /// <summary>The signed extension, attached to every release (build\Release.ps1).</summary>
     internal static readonly Uri FirefoxExtensionUrl = new("https://github.com/jvanlint/BenchBook-Windows/releases/latest/download/BenchBook-Firefox.xpi");
 
+    /// <summary>The extension's page in the Edge Add-ons store, by its id there (BrowserHost.ChromiumExtensionIds).</summary>
+    internal static readonly Uri EdgeExtensionUrl = new($"https://microsoftedge.microsoft.com/addons/detail/{Browser.BrowserHost.EdgeExtensionId}");
+
+    private async void EdgeExtension_Click(object sender, RoutedEventArgs e) =>
+        await Windows.System.Launcher.LaunchUriAsync(EdgeExtensionUrl);
+
     private async void FirefoxExtension_Click(object sender, RoutedEventArgs e) =>
         await Windows.System.Launcher.LaunchUriAsync(FirefoxExtensionUrl);
 

@@ -21,11 +21,14 @@ internal static partial class BrowserHost
     /// <summary>The Firefox extension's id (extension\manifest.json).</summary>
     public const string FirefoxExtensionId = "benchbook@jvanlint.github.io";
 
+    /// <summary>The extension's id in the Edge Add-ons store (its CRX ID in Partner Center).</summary>
+    public const string EdgeExtensionId = "lbofbmlblpmhaffbaeneknlkapablabh";
+
     /// <summary>
-    /// The Edge and Chrome extension's ids. The first is the test copy's, fixed by the public key in
-    /// extension\chromium\test-key.txt. Each store gives the extension its own id, added here once known.
+    /// The Edge and Chrome extension's ids: the Edge Add-ons store's, and the test copy's, fixed by the
+    /// public key in extension\chromium\test-key.txt. The Chrome Web Store's is added once known.
     /// </summary>
-    public static readonly string[] ChromiumExtensionIds = ["dgfhafdhlhjcjelmfhppkpoahcmniinm"];
+    public static readonly string[] ChromiumExtensionIds = [EdgeExtensionId, "dgfhafdhlhjcjelmfhppkpoahcmniinm"];
 
     /// <summary>Where Edge and Chrome look for the current user's helpers.</summary>
     private static readonly string[] ChromiumRegistryKeys =

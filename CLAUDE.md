@@ -352,7 +352,11 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
     uploaded as a draft. Add each to `ChromiumExtensionIds` and release
     BenchBook before the store listing goes live, then add Get the Edge
     Extension and Get the Chrome Extension to Settings with the store pages.
-    Not yet listed in either store as of 2026-12-20.
+  - Edge Add-ons (#24): CRX ID `lbofbmlblpmhaffbaeneknlkapablabh`
+    (`BrowserHost.EdgeExtensionId`), from the user's Partner Center draft on
+    2026-12-20. Settings › Browser Extension › Get the Edge Extension opens
+    `microsoftedge.microsoft.com/addons/detail/<id>`. Partner Center's Store
+    ID and Product ID aren't needed. Chrome Web Store: not yet.
   - Other Chrome-based browsers (Brave, Vivaldi, Opera) would need their own
     registry keys. The Mac would need its own Firefox helper (the extension
     is the same).
