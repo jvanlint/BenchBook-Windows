@@ -145,7 +145,8 @@ public static class ProjectExporter
         var photos = InOrder(library.BuildPhotos.Where(p => Mine(p.ProjectId))).ToList();
         var photoIds = new HashSet<string>(photos.Select(p => p.Id), Ids.Comparer);
         records.Projects.Add(project);
-        if (project.ProjectPhotoId is not null && !photoIds.Contains(project.ProjectPhotoId)) project.ProjectPhotoId = null;
+        // Only a build photo or image reference that's in the file.
+        project.ProjectPhotoId = ProjectPhotoEntry.Valid(project, photos, library.References);
 
         var referenceTags = By(library.ReferenceTags, t => t.ReferenceId);
         var moments = By(library.VideoMoments, m => m.ReferenceId);

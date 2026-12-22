@@ -47,6 +47,10 @@ public sealed partial class ReferenceTile : ObservableObject
     public string Duration { get; }
     public string SiteName { get; }
 
+    /// <summary>The project's photo, marked with a star as in Build Photos.</summary>
+    public bool IsProjectPhoto { get; init; }
+    public Visibility StarVisibility => IsProjectPhoto ? Visibility.Visible : Visibility.Collapsed;
+
     /// <summary>The thumbnail, poster or preview, once loaded.</summary>
     [ObservableProperty] public partial ImageSource? Picture { get; set; }
 

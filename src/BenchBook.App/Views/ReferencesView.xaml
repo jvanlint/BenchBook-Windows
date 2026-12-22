@@ -71,6 +71,10 @@
                                            Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" TextAlignment="Center"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             </StackPanel>
+                            <Border Visibility="{x:Bind StarVisibility}" Background="#8C000000" CornerRadius="12" Width="24" Height="24" Margin="6"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" ToolTipService.ToolTip="Project photo">
+                                <FontIcon Glyph="&#xE735;" FontSize="12" Foreground="Gold" />
+                            </Border>
                             <Border Visibility="{x:Bind DurationVisibility, Mode=OneWay}" Background="#BF000000" CornerRadius="4"
                                     Padding="5,1" Margin="6" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                                 <TextBlock Text="{x:Bind Duration}" Foreground="White" Style="{StaticResource CaptionTextBlockStyle}" />

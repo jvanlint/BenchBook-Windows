@@ -325,7 +325,8 @@ internal sealed partial class EntrySheetWindow : Window
         form.Children.Add(Field("Category", () => sheet.Category, "The show's category code", t => sheet.Category = t));
         form.Children.Add(Field("Entry number", () => sheet.EntryNumber, "", t => sheet.EntryNumber = t));
         form.Children.Add(Field("Entrant's name", () => sheet.EntrantName, "Optional", t => sheet.EntrantName = t));
-        var hasPhoto = _project.ProjectPhotoId is not null;
+        // A build photo, or an image reference with its file.
+        var hasPhoto = _services.WithStore(st => st.ProjectPhoto(_project.Id)) is not null;
         var showPhoto = new CheckBox { Content = "Show the project photo", IsChecked = sheet.ShowsProjectPhoto, IsEnabled = hasPhoto };
         showPhoto.Click += (_, _) => { sheet.ShowsProjectPhoto = showPhoto.IsChecked == true; Changed(); };
         form.Children.Add(showPhoto);

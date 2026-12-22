@@ -172,7 +172,8 @@ public static class ProjectImporter
                 photos[old] = photo.Id;
                 added.BuildPhotos.Add(photo);
             }
-            project.ProjectPhotoId = Mapped(photos, project.ProjectPhotoId);
+            // A build photo, or since Mac 1.7.5 an image reference.
+            project.ProjectPhotoId = Mapped(photos, project.ProjectPhotoId) ?? Mapped(references, project.ProjectPhotoId);
             AddLinks(records.BuildPhotoTags, added.BuildPhotoTags, l => l.BuildPhotoId, (l, v) => l.BuildPhotoId = v, photos, tags, NewId);
             foreach (var markup in records.Markups)
             {

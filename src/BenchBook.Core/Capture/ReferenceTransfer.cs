@@ -53,6 +53,8 @@ public static class ReferenceTransfer
                 {
                     // Moving a reference updates both projects.
                     store.TouchProjectsIn(transaction, [entry.Reference.ProjectId, targetProjectId]);
+                    // A moved project photo stops being one, as with build photos.
+                    store.ClearProjectPhoto(transaction, entry.Reference.Id);
                     entry.Reference.ProjectId = targetProjectId;
                     entry.Reference.UpdatedAt = now;
                     store.UpdateReferenceRow(entry.Reference, transaction);

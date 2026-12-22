@@ -35,14 +35,20 @@ public sealed partial class ProjectPage : Page
         _ = ShowProjectPhoto();
         ShowEntrySheetButton();
         _args.Services.EntrySheetStarted += EntrySheetStarted;
+        _args.Services.LibraryChanged += LibraryChanged;
         await References.ShowAsync(_args.Services, project);
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
-        if (_args is not null) _args.Services.EntrySheetStarted -= EntrySheetStarted;
+        if (_args is null) return;
+        _args.Services.EntrySheetStarted -= EntrySheetStarted;
+        _args.Services.LibraryChanged -= LibraryChanged;
     }
+
+    /// <summary>The project photo may have been set, deleted or moved, in References or elsewhere.</summary>
+    private void LibraryChanged(object? sender, EventArgs e) => _ = ShowProjectPhoto();
 
     private void EntrySheetStarted(object? sender, string projectId)
     {
@@ -73,7 +79,7 @@ public sealed partial class ProjectPage : Page
         _photos?.Reveal(photoId);
     }
 
-    private Core.Store.BuildPhotoEntry? _projectPhoto;
+    private Core.Store.ProjectPhotoEntry? _projectPhoto;
 
     /// <summary>The project photo, small, in the header; nothing when none is set.</summary>
     private async Task ShowProjectPhoto()
@@ -81,7 +87,7 @@ public sealed partial class ProjectPage : Page
         if (_args is null) return;
         var services = _args.Services;
         var projectId = _args.Project.Id;
-        _projectPhoto = services.WithStore(s => s.Project(projectId)?.ProjectPhotoId is { } id ? s.BuildPhotoEntries(new[] { id }).FirstOrDefault() : null);
+        _projectPhoto = services.WithStore(s => s.ProjectPhoto(projectId));
         ProjectPhotoButton.Visibility = _projectPhoto is null ? Visibility.Collapsed : Visibility.Visible;
         ProjectPhotoImage.Source = null;
         if (_projectPhoto?.Asset is not { } asset || await services.Thumbnails.PathFor(asset) is not { } path) return;
@@ -99,7 +105,7 @@ public sealed partial class ProjectPage : Page
 
     private void ProjectPhoto_Click(object sender, RoutedEventArgs e)
     {
-        if (_args is not null && _projectPhoto is { } photo) Viewers.ImageViewerWindow.Show(_args.Services, photo);
+        if (_args is not null && _projectPhoto is { } photo) Viewers.ImageViewerWindow.Show(_args.Services, new Viewers.ViewerImage(photo.Reference, photo.Photo));
     }
 
     /// <summary>"Italeri · 1:72 · AH-1W · In Progress": it follows the project's kits.</summary>

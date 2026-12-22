@@ -6,6 +6,28 @@ namespace BenchBook.Core.Store;
 /// <summary>A build photo with what its tile and details need.</summary>
 public sealed record BuildPhotoEntry(BuildPhoto Photo, Asset? Asset, IReadOnlyList<Tag> Tags, int NoteCount);
 
+/// <summary>A project's photo: one of its build photos, or one of its image references (behaviour.md, "Build photos").</summary>
+public sealed record ProjectPhotoEntry(BuildPhotoEntry? Photo, ReferenceEntry? Reference)
+{
+    public Asset? Asset => Photo is not null ? Photo.Asset : Reference!.Asset;
+
+    /// <summary>Whether a reference can be the project photo: an image with its file.</summary>
+    public static bool CanBe(Reference reference) => reference.Kind == ReferenceKind.Image && reference.AssetId is not null;
+
+    /// <summary>
+    /// The project photo's id if it names one of the project's build photos or image references
+    /// with a file, else null: anything else shows no photo (library-format.md, projects).
+    /// </summary>
+    public static string? Valid(Project project, IEnumerable<BuildPhoto> photos, IEnumerable<Reference> references)
+    {
+        if (project.ProjectPhotoId is not { } id) return null;
+        bool Mine(string projectId) => Ids.Comparer.Equals(projectId, project.Id);
+        return photos.Any(p => Ids.Comparer.Equals(p.Id, id) && Mine(p.ProjectId))
+            || references.Any(r => Ids.Comparer.Equals(r.Id, id) && Mine(r.ProjectId) && CanBe(r))
+            ? id : null;
+    }
+}
+
 /// <summary>Build photos, their tags and box notes, and the project photo.</summary>
 public sealed partial class LibraryStore
 {
@@ -100,7 +122,23 @@ public sealed partial class LibraryStore
         TouchBuildPhotoProjects(t, photoIds);
     });
 
-    /// <summary>Shows the photo in its project's header, or none.</summary>
+    /// <summary>The project's photo, if it names one of its build photos or image references with a file.</summary>
+    public ProjectPhotoEntry? ProjectPhoto(string projectId)
+    {
+        if (Project(projectId)?.ProjectPhotoId is not { } id) return null;
+        if (BuildPhotoEntries([id]).FirstOrDefault() is { } photo && Ids.Comparer.Equals(photo.Photo.ProjectId, projectId))
+            return new ProjectPhotoEntry(photo, null);
+        if (ReferenceEntries([id]).FirstOrDefault() is { } reference && Ids.Comparer.Equals(reference.Reference.ProjectId, projectId)
+            && ProjectPhotoEntry.CanBe(reference.Reference))
+            return new ProjectPhotoEntry(null, reference);
+        return null;
+    }
+
+    /// <summary>A build photo or reference stops being its project's photo, inside the caller's transaction.</summary>
+    public void ClearProjectPhoto(SqliteTransaction transaction, string id) =>
+        Run("UPDATE projects SET projectPhotoId = NULL WHERE projectPhotoId = $id", transaction, ("$id", id));
+
+    /// <summary>Shows the build photo or image reference in its project's header and sidebar row, or none.</summary>
     public void SetProjectPhoto(string projectId, string? photoId) => RunInTransaction(t =>
     {
         Run("UPDATE projects SET projectPhotoId = $photo WHERE id = $id", t, ("$photo", (object?)photoId ?? DBNull.Value), ("$id", projectId));

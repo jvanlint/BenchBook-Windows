@@ -211,8 +211,8 @@ public sealed partial class LibraryStore
     }
 
     /// <summary>
-    /// Deletes references, and with them their tag links, moments and markups.
-    /// Returns the ids of the assets they used, so unused files can be tidied.
+    /// Deletes references, and with them their tag links, moments and markups,
+    /// and clears a project photo that was one of them. Returns the ids of the assets they used, so unused files can be tidied.
     /// </summary>
     public List<string> DeleteReferences(IReadOnlyCollection<string> referenceIds)
     {
@@ -221,6 +221,7 @@ public sealed partial class LibraryStore
         TouchReferenceProjects(transaction, referenceIds);
         foreach (var id in referenceIds)
         {
+            ClearProjectPhoto(transaction, id);
             using var command = _connection.CreateCommand();
             command.Transaction = transaction;
             command.CommandText = "DELETE FROM reference_items WHERE id = $id RETURNING assetId";

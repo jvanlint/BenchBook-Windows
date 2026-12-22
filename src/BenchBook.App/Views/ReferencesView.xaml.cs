@@ -126,9 +126,9 @@ public sealed partial class ReferencesView : UserControl
 
     public async Task ReloadAsync()
     {
-        var entries = await _services.WithStoreAsync(s => s.ProjectReferences(_project.Id));
+        var (entries, photoId) = await _services.WithStoreAsync(s => (s.ProjectReferences(_project.Id), s.Project(_project.Id)?.ProjectPhotoId));
         var selected = Gallery.SelectedItems.OfType<ReferenceTile>().Select(t => t.Reference.Id).ToHashSet(Ids.Comparer);
-        _tiles = entries.Select(e => new ReferenceTile(e)).ToList();
+        _tiles = entries.Select(e => new ReferenceTile(e) { IsProjectPhoto = Ids.Comparer.Equals(e.Reference.Id, photoId) && ProjectPhotoEntry.CanBe(e.Reference) }).ToList();
 
         // Drop filters that no longer match anything in the project.
         if (_kind is not null && _tiles.All(t => t.Reference.Kind != _kind)) _kind = null;
@@ -378,6 +378,20 @@ public sealed partial class ReferencesView : UserControl
         }
         await ChangedAsync();
         if (report is not null) await ShowMessage(report.Title, report.Message);
+    }
+
+    private async Task SetProjectPhotoAsync(string? referenceId)
+    {
+        try
+        {
+            await _services.WithStoreAsync(s => { s.SetProjectPhoto(_project.Id, referenceId); return 0; });
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException error)
+        {
+            await ShowMessage("Something Went Wrong", error.Message);
+            return;
+        }
+        await ChangedAsync();
     }
 
     private async Task ChangedAsync()
@@ -697,6 +711,9 @@ public sealed partial class ReferencesView : UserControl
         if (reference.Kind == ReferenceKind.Note) Add("Edit Note…", () => EditNoteAsync(tile), Symbol.Edit);
         else Add("Edit Details…", () => EditDetailsAsync(tile), Symbol.Edit);
         Add("Edit Tags…", () => EditTagsAsync([tile]), Symbol.Tag);
+        // An image with its file can be the project photo, as a build photo can.
+        if (ProjectPhotoEntry.CanBe(reference))
+            Add(tile.IsProjectPhoto ? "Remove as Project Photo" : "Set as Project Photo", () => SetProjectPhotoAsync(tile.IsProjectPhoto ? null : reference.Id));
         menu.Items.Add(TagsMenu([tile]));
 
         if (tile.Entry.Tags.Count > 0)

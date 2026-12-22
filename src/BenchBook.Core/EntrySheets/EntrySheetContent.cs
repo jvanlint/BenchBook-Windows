@@ -66,8 +66,8 @@ public sealed record EntrySheetContent
                 references.Add(picture);
 
         Picture? cover = null;
-        if (sheet.ShowsProjectPhoto && project.ProjectPhotoId is { } coverId && store.BuildPhoto(coverId) is { } coverPhoto)
-            cover = Make(coverPhoto.AssetId, null, []); // The cover shows the model itself; its notes are for the build pages.
+        if (sheet.ShowsProjectPhoto && store.ProjectPhoto(project.Id)?.Asset is { } coverAsset)
+            cover = Make(coverAsset.Id, null, []); // The cover shows the model itself; its notes are for the build pages.
 
         static string Trimmed(string? text) => (text ?? "").Trim();
         return new EntrySheetContent
