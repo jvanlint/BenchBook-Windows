@@ -200,6 +200,10 @@ public sealed class ReferenceImporter(IStoreAccess store, LibraryLocation locati
                 && other.Provider == video.Provider && other.VideoId == video.VideoId);
     }
 
+    /// <summary>The project already has this YouTube video, in any form of address (a playlist's videos, #31).</summary>
+    public static bool HasYouTubeVideo(IEnumerable<ReferenceEntry> references, string videoId) =>
+        ExistingVideo(references, new VideoLink(VideoProvider.YouTube, videoId, null), new Uri($"https://www.youtube.com/watch?v={videoId}")) is not null;
+
     /// <summary>
     /// Adds a moment to a saved video, unless it has one less than a second
     /// away. The capture's note goes on the moment and its tags on the video.

@@ -2,6 +2,7 @@ using BenchBook.App.Services;
 using BenchBook.App.ViewModels;
 using BenchBook.Core.Capture;
 using BenchBook.Core.EntrySheets;
+using BenchBook.Core.Links;
 using BenchBook.Core.Model;
 using BenchBook.Core.Store;
 using Microsoft.UI.Xaml;
@@ -352,9 +353,10 @@ public sealed partial class ReferencesView : UserControl
     {
         Busy.Visibility = Visibility.Visible;
         CaptureReport? report;
+        IReadOnlyList<string> playlists;
         try
         {
-            report = await CaptureReader.CaptureAsync(_services, data, _project.Id);
+            (report, playlists) = await CaptureReader.CaptureAsync(_services, data, _project.Id);
         }
         finally
         {
@@ -362,6 +364,8 @@ public sealed partial class ReferencesView : UserControl
         }
         await ChangedAsync();
         if (report is not null) await ShowMessage(report.Title, report.Message);
+        // Only one dialog shows at a time, so playlists come after the report, one after another.
+        await PlaylistDialog.ShowForAsync(_services, XamlRoot, _project, playlists, ChangedAsync);
     }
 
     private async Task ImportAsync(IReadOnlyList<CapturedItem> items, IReadOnlyList<string> skipped)
@@ -706,6 +710,9 @@ public sealed partial class ReferencesView : UserControl
                 _services.FetchLinkDetails(new[] { reference.Id }, evenIfOff: true);
                 return Task.CompletedTask;
             }, Symbol.Refresh);
+        // A playlist link saved from the browser, or a video saved while watching a playlist, can still bring in the rest.
+        if (reference.Kind is ReferenceKind.Webpage or ReferenceKind.VideoLink && VideoPlaylist.PlaylistId(reference.SourcePageUrl) is not null)
+            Add("Add Videos from Playlist…", () => PlaylistDialog.ShowForAsync(_services, XamlRoot, _project, new[] { reference.SourcePageUrl! }, ChangedAsync), Symbol.List);
 
         menu.Items.Add(new MenuFlyoutSeparator());
         if (reference.Kind == ReferenceKind.Note) Add("Edit Note…", () => EditNoteAsync(tile), Symbol.Edit);

@@ -1,4 +1,5 @@
 using BenchBook.Core.Capture;
+using BenchBook.Core.Links;
 using BenchBook.Core.Model;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics.Imaging;
@@ -18,19 +19,25 @@ internal static class CaptureReader
         && (data.Contains(StandardDataFormats.StorageItems) || data.Contains(StandardDataFormats.WebLink)
             || data.Contains(StandardDataFormats.Bitmap) || data.Contains(StandardDataFormats.Text));
 
-    /// <summary>Reads what was dropped or pasted and adds it to the project. Returns what to tell the user, if anything.</summary>
-    public static async Task<CaptureReport?> CaptureAsync(AppServices services, DataPackageView data, string projectId)
+    /// <summary>
+    /// Reads what was dropped or pasted and adds it to the project. Returns what
+    /// to tell the user, if anything, and the YouTube playlist links, which
+    /// aren't saved straight away: the user chooses their videos (#31).
+    /// </summary>
+    public static async Task<(CaptureReport? Report, IReadOnlyList<string> Playlists)> CaptureAsync(AppServices services, DataPackageView data, string projectId)
     {
         var temporary = Path.Combine(Path.GetTempPath(), "BenchBook Capture", Guid.NewGuid().ToString("N"));
         try
         {
-            var (items, skipped) = await Read(data, temporary, share: false);
-            if (items.Count == 0 && skipped.Count == 0) return null;
-            return await ImportAsync(services, items, skipped, projectId);
+            var (read, skipped) = await Read(data, temporary, share: false);
+            var playlists = read.OfType<CapturedItem.Link>().Where(l => VideoPlaylist.IsPlaylistLink(l.Url)).Select(l => l.Url).ToList();
+            var items = read.Where(i => i is not CapturedItem.Link link || !playlists.Contains(link.Url)).ToList();
+            if (items.Count == 0 && skipped.Count == 0) return (null, playlists);
+            return (await ImportAsync(services, items, skipped, projectId), playlists);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
-            return new CaptureReport("An Item Couldn't Be Added", $"BenchBook couldn't read what was dropped or pasted ({error.Message}).");
+            return (new CaptureReport("An Item Couldn't Be Added", $"BenchBook couldn't read what was dropped or pasted ({error.Message})."), []);
         }
         finally
         {

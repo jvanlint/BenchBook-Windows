@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #102, YouTube playlists, isn't brought across yet:
+Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #106, favourites, isn't brought across yet:
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -209,6 +209,18 @@ Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #102, YouTub
   header keeps its status icon, as the spec doesn't change it. The Mac turns
   the tag white in an accent-filled selected row; Windows' selection is a
   light highlight, so the colours stay.
+- **Done:** YouTube playlists (#31, Mac #102; `Core\Links\VideoPlaylist.cs`,
+  `Views\PlaylistDialog.cs`). A playlist link that names no video, pasted
+  or dropped into a project or onto it in the sidebar, isn't saved: after
+  any report, a dialog per link lists the playlist's videos to add as video
+  links. The page is read with `AppServices.Fetcher`, and so are the posters
+  (public addresses, the honest User-Agent), four at a time. Save Link
+  Instead and Select All/None share the dialog's secondary button, as a
+  ContentDialog has three. Add Videos from Playlist… is on a video link's or
+  webpage's right-click menu when its address has a playlist. The browser's
+  result for a saved playlist link says how to add its videos
+  (`CaptureResult.PlaylistLinkMessage`). Not tried against YouTube's live
+  page from here.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

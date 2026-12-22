@@ -379,9 +379,10 @@ public sealed partial class MainWindow : Window
             if (CaptureReader.CanCapture(e.DataView))
             {
                 var deferral = e.GetDeferral();
+                IReadOnlyList<string> playlists;
                 try
                 {
-                    var report = await CaptureReader.CaptureAsync(_services, e.DataView, project.Id);
+                    (var report, playlists) = await CaptureReader.CaptureAsync(_services, e.DataView, project.Id);
                     _services.NotifyLibraryChanged();
                     if (report is not null) await ShowMessage(report.Title, report.Message);
                 }
@@ -389,6 +390,12 @@ public sealed partial class MainWindow : Window
                 {
                     deferral.Complete();
                 }
+                // After the drop has finished, so the app it came from isn't kept waiting.
+                await Views.PlaylistDialog.ShowForAsync(_services, Content.XamlRoot, project, playlists, () =>
+                {
+                    _services.NotifyLibraryChanged();
+                    return Task.CompletedTask;
+                });
                 return;
             }
             if (await DraggedReferences(e) is not { } ids) return;

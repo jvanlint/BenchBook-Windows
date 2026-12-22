@@ -16,6 +16,9 @@ public sealed record CaptureResult(string EnvelopeId, string Status, string? Pro
     public const string Duplicate = "duplicate";
     public const string Failed = "failed";
 
+    /// <summary>The browser can't ask which videos to add, so a playlist link is saved as a webpage, and this says what to do next.</summary>
+    public const string PlaylistLinkMessage = "Saved the playlist’s link. To add its videos, right-click it in BenchBook and choose Add Videos from Playlist.";
+
     /// <summary>The result for what an import or Change… did, as the Mac's CaptureCoordinator writes it.</summary>
     public static CaptureResult From(string envelopeId, IReadOnlyList<CaptureOutcome> outcomes, string? projectName)
     {
@@ -29,6 +32,8 @@ public sealed record CaptureResult(string EnvelopeId, string Status, string? Pro
                 case CaptureOutcome.Added added:
                     status = Saved;
                     ids.Add(added.Reference.Id);
+                    if (added.Reference.Kind == ReferenceKind.Webpage && Links.VideoPlaylist.IsPlaylistLink(added.Reference.SourcePageUrl))
+                        message = PlaylistLinkMessage;
                     break;
                 case CaptureOutcome.Duplicate:
                     if (status != Saved) status = Duplicate;

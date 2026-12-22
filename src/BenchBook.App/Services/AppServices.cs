@@ -20,7 +20,7 @@ public sealed class AppServices : IDisposable, IStoreAccess
         Settings = AppSettings.Load(location.SettingsPath);
         Thumbnails = new Thumbnails(location);
         Importer = new ReferenceImporter(this, location, Services.Thumbnails.PdfHasPages);
-        Links = new LinkDetails(this, location, new LinkFetcher(), new WicImages());
+        Links = new LinkDetails(this, location, Fetcher, new WicImages());
         _dispatcher = DispatcherQueue.GetForCurrentThread();
     }
 
@@ -29,6 +29,9 @@ public sealed class AppServices : IDisposable, IStoreAccess
     private Task _linkQueue = Task.CompletedTask;
 
     public LinkDetails Links { get; }
+
+    /// <summary>Makes BenchBook's own web requests: link details, and reading playlists.</summary>
+    public LinkFetcher Fetcher { get; } = new();
 
     /// <summary>Raised on the UI thread after a link's details or poster were saved.</summary>
     public event EventHandler<string>? LinkDetailsSaved;
