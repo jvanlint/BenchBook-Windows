@@ -515,6 +515,75 @@ public class ProjectTransferTests
             new ProjectImportSummary("id", "X", 0, 0, 0, 0, 0, []).Message(new ProjectFileCounts { References = 1, AftermarketItems = 1 }));
     }
 
+    [Fact]
+    public void ASecondFileFindsWhatTheFirstAdded()
+    {
+        using var from = new TestLibrary();
+        var path = Export(from, Sample.Install(from));
+
+        // Importing several files: each is its own save, and the next sees what the last added.
+        using var to = new TestLibrary();
+        var first = Import(to, path);
+        Assert.True(first.PaintsAdded > 0);
+        Assert.True(first.TagsAdded > 0);
+        var file = ProjectFile.Open(path, to.Location);
+        try
+        {
+            using var store = to.OpenStore();
+            Assert.NotNull(ProjectImporter.ExistingProject(store, file));
+        }
+        finally
+        {
+            file.Discard();
+        }
+        var second = Import(to, path, ProjectImportMode.KeepBoth);
+        Assert.Equal(0, second.PaintsAdded);
+        Assert.Equal(first.PaintsAdded, second.PaintsMatched);
+        Assert.Equal(0, second.TagsAdded);
+        Assert.Equal(2, Read(to).Projects.Count);
+    }
+
+    [Fact]
+    public void SeveralFilesEndWithOneSummary()
+    {
+        var report = new ProjectImportReport();
+        report.Imported.Add((new ProjectImportSummary("a", "F-16C Viper", 3, 27, 2, 1, 0, ["Tamiya F-16C"]), new ProjectFileCounts { References = 212, BuildPhotos = 14, AftermarketItems = 4 }));
+        report.Imported.Add((new ProjectImportSummary("b", "Bismarck", 1, 3, 0, 0, 1, []), new ProjectFileCounts { References = 1 }));
+        report.Failed.Add(("Notes.benchbookproject", "This isn't a BenchBook project file."));
+        report.Skipped.AddRange(["A", "B", "C"]);
+        Assert.Equal("a", report.FirstProjectId);
+        Assert.Equal((
+            "Projects Imported",
+            "“F-16C Viper” has 212 references, 14 build photos and 4 aftermarket parts.\n" +
+            "“Bismarck” has 1 reference, 0 build photos and 0 aftermarket parts.\n" +
+            "Paints: 4 added to your catalogue, 30 already there.\n" +
+            "2 new tags.\n" +
+            "Kits: 1 added to your catalogue, 1 already there.\n" +
+            "Tamiya F-16C stayed in the project already building them.\n\n" +
+            "Couldn't import:\n" +
+            "“Notes.benchbookproject”: This isn't a BenchBook project file.\n\n" +
+            "Skipped: A, B and C"), report.Notice(several: true));
+    }
+
+    [Fact]
+    public void WhatTheEndOfAnImportSays()
+    {
+        var failed = new ProjectImportReport();
+        failed.Failed.Add(("One.benchbookproject", "Damaged."));
+        Assert.Equal(("Couldn't Import Project", "Couldn't import:\n“One.benchbookproject”: Damaged."), failed.Notice(several: true));
+        // One file says what it always has: the reason alone.
+        Assert.Equal(("Couldn't Import Project", "Damaged."), failed.Notice(several: false));
+
+        var skipped = new ProjectImportReport();
+        skipped.Skipped.Add("A");
+        Assert.Null(skipped.Notice(several: true));
+        Assert.Null(new ProjectImportReport().Notice(several: false));
+
+        var one = new ProjectImportReport();
+        one.Imported.Add((new ProjectImportSummary("x", "X", 0, 0, 0, 0, 0, []), new ProjectFileCounts { References = 1, AftermarketItems = 1 }));
+        Assert.Equal(("Project Imported", "“X” has 1 reference, 0 build photos and 1 aftermarket part."), one.Notice(several: false));
+    }
+
     /// <summary>
     /// Rewrites a project file entry by entry. The manifest stays as it was, so
     /// it no longer matches a changed file, unless <paramref name="fixManifest"/>.

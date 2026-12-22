@@ -187,6 +187,12 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
   hashed as it's copied (the Mac writes it first; readers don't mind). Shared
   ZIP checks are in `Backup\ZipChecks.cs`. Restoring a project file as a
   backup is refused. Not tried yet with a file made on a Mac.
+- **Done:** importing several projects at once (#26, Mac #104;
+  `ProjectImportReport` in `Backup\ProjectImporter.cs`). Each file is its own
+  save. A ContentDialog has three buttons, so in the "Already in Your
+  Library" question Skip sits under the message, beside "Do this for the
+  rest"; Replace, Keep Both and Cancel are the dialog's own. One spinner stays
+  up across the files and is hidden while the question shows.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

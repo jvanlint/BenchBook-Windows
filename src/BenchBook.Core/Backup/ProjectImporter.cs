@@ -31,24 +31,67 @@ public sealed record ProjectImportSummary(
     /// e.g. "“F-16C Viper” has 212 references, 14 build photos and 4 aftermarket
     /// parts.", then the paints, tags and kits lines that apply (screens.md, "Export and import a project").
     /// </summary>
-    public string Message(ProjectFileCounts counts)
+    public string Message(ProjectFileCounts counts) => Message([(this, counts)]);
+
+    /// <summary>A line per project, then the paints, tags and kits lines for all of them together.</summary>
+    public static string Message(IReadOnlyList<(ProjectImportSummary Summary, ProjectFileCounts Counts)> imports)
     {
-        static string Count(long count, string singular, string plural) => $"{count:N0} {(count == 1 ? singular : plural)}";
-        var lines = new List<string>
-        {
-            $"“{ProjectName}” has {Count(counts.References, "reference", "references")}, {Count(counts.BuildPhotos, "build photo", "build photos")} and {Count(counts.AftermarketItems, "aftermarket part", "aftermarket parts")}.",
-        };
-        if (PaintsAdded + PaintsMatched > 0) lines.Add($"Paints: {PaintsAdded:N0} added to your catalogue, {PaintsMatched:N0} already there.");
-        if (TagsAdded > 0) lines.Add($"{Count(TagsAdded, "new tag", "new tags")}.");
-        if (KitsAdded + KitsMatched > 0) lines.Add($"Kits: {KitsAdded:N0} added to your catalogue, {KitsMatched:N0} already there.");
-        if (KitsInOtherProjects.Count > 0)
-        {
-            var names = KitsInOtherProjects.Count == 1
-                ? KitsInOtherProjects[0]
-                : $"{string.Join(", ", KitsInOtherProjects.Take(KitsInOtherProjects.Count - 1))} and {KitsInOtherProjects[^1]}";
-            lines.Add($"{names} stayed in the project already building them.");
-        }
+        var lines = imports.Select(i =>
+            $"“{i.Summary.ProjectName}” has {Count(i.Counts.References, "reference", "references")}, {Count(i.Counts.BuildPhotos, "build photo", "build photos")} and {Count(i.Counts.AftermarketItems, "aftermarket part", "aftermarket parts")}.").ToList();
+        var paintsAdded = imports.Sum(i => i.Summary.PaintsAdded);
+        var paintsMatched = imports.Sum(i => i.Summary.PaintsMatched);
+        var tagsAdded = imports.Sum(i => i.Summary.TagsAdded);
+        var kitsAdded = imports.Sum(i => i.Summary.KitsAdded);
+        var kitsMatched = imports.Sum(i => i.Summary.KitsMatched);
+        var kitsInOtherProjects = imports.SelectMany(i => i.Summary.KitsInOtherProjects).ToList();
+        if (paintsAdded + paintsMatched > 0) lines.Add($"Paints: {paintsAdded:N0} added to your catalogue, {paintsMatched:N0} already there.");
+        if (tagsAdded > 0) lines.Add($"{Count(tagsAdded, "new tag", "new tags")}.");
+        if (kitsAdded + kitsMatched > 0) lines.Add($"Kits: {kitsAdded:N0} added to your catalogue, {kitsMatched:N0} already there.");
+        if (kitsInOtherProjects.Count > 0) lines.Add($"{List(kitsInOtherProjects)} stayed in the project already building them.");
         return string.Join("\n", lines);
+    }
+
+    private static string Count(long count, string singular, string plural) => $"{count:N0} {(count == 1 ? singular : plural)}";
+
+    /// <summary>"A", "A and B", or "A, B and C".</summary>
+    internal static string List(IReadOnlyList<string> names) => names.Count <= 1
+        ? string.Concat(names)
+        : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+}
+
+/// <summary>
+/// What happened to each file of one Import Project…, in order, and the one
+/// message that says so at the end (behaviour.md, "Exporting and importing a
+/// project"; screens.md, "Importing several files").
+/// </summary>
+public sealed class ProjectImportReport
+{
+    public List<(ProjectImportSummary Summary, ProjectFileCounts Counts)> Imported { get; } = [];
+    public List<string> Skipped { get; } = [];
+    public List<(string File, string Reason)> Failed { get; } = [];
+
+    /// <summary>The first imported project, which is selected.</summary>
+    public string? FirstProjectId => Imported.Count > 0 ? Imported[0].Summary.ProjectId : null;
+
+    /// <summary>
+    /// The title and message to show, or null when there's nothing to say: the
+    /// one file was cancelled, or every file was skipped. One file says what it
+    /// always has.
+    /// </summary>
+    public (string Title, string Message)? Notice(bool several)
+    {
+        if (!several)
+        {
+            if (Imported.Count > 0) return ("Project Imported", ProjectImportSummary.Message(Imported));
+            if (Failed.Count > 0) return ("Couldn't Import Project", Failed[0].Reason);
+            return null;
+        }
+        if (Imported.Count == 0 && Failed.Count == 0) return null;
+        var sections = new List<string>();
+        if (Imported.Count > 0) sections.Add(ProjectImportSummary.Message(Imported));
+        if (Failed.Count > 0) sections.Add(string.Join("\n", Failed.Select(f => $"“{f.File}”: {f.Reason}").Prepend("Couldn't import:")));
+        if (Skipped.Count > 0) sections.Add($"Skipped: {ProjectImportSummary.List(Skipped)}");
+        return (Imported.Count == 0 ? "Couldn't Import Project" : "Projects Imported", string.Join("\n\n", sections));
     }
 }
 
