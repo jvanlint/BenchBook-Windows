@@ -57,6 +57,8 @@ public sealed partial class MainWindow : Window
         services.LibraryChanged += (_, _) => DispatcherQueue.TryEnqueue(() =>
         {
             _searchIndex = null;
+            // A project photo may have changed. Loading it doesn't move the focus.
+            _ = LoadRowPhotosAsync();
             // Rebuilding the sidebar moves the focus, which would bring this window in front of a viewer.
             if (!_services.MainWindowActive) { _sidebarStale = true; return; }
             ReorderProjects();
@@ -132,6 +134,7 @@ public sealed partial class MainWindow : Window
 
         _rebuilding = true;
         Navigation.MenuItems.Clear();
+        _rowPhotos.Clear();
         // A NavigationViewItemHeader shows only text, so the title and its buttons sit in the pane's header row.
         Navigation.PaneHeader = ProjectsHeader();
 
@@ -154,6 +157,7 @@ public sealed partial class MainWindow : Window
         AddTagItems();
         UpdateShoppingCount();
         _rebuilding = false;
+        _ = LoadRowPhotosAsync();
 
         if (selected is not null) Navigation.SelectedItem = selected;
         else if (Navigation.SelectedItem is null || !ReferenceEquals(Navigation.SelectedItem, Navigation.SettingsItem))
@@ -191,7 +195,6 @@ public sealed partial class MainWindow : Window
                 Text = $"{Words.StatusName(status)} ({count})",
                 GroupName = "status",
                 IsChecked = StatusFilter == status,
-                Icon = new FontIcon { Glyph = Words.StatusGlyph(status) },
             };
             option.Click += (_, _) => SetStatusFilter(status);
             menu.Items.Add(option);
@@ -228,6 +231,54 @@ public sealed partial class MainWindow : Window
         return grid;
     }
 
+    /// <summary>
+    /// The status as a small tag: its name in the status colour on a light tint of it.
+    /// Made from markup so the colours follow light, dark and high contrast as they change.
+    /// </summary>
+    private static FrameworkElement StatusTag(string? status)
+    {
+        var key = status switch
+        {
+            ProjectStatus.InProgress => "InProgress",
+            ProjectStatus.Paused => "Paused",
+            ProjectStatus.Completed => "Completed",
+            _ => "Researching",
+        };
+        var name = System.Security.SecurityElement.Escape(Words.StatusName(status));
+        return (FrameworkElement)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+            "<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+            $"Background='{{ThemeResource BenchBookStatus{key}TintBrush}}' CornerRadius='4' Padding='6,1,6,2' VerticalAlignment='Center'>" +
+            $"<TextBlock Text='{name}' FontSize='10' FontWeight='Medium' Foreground='{{ThemeResource BenchBookStatus{key}Brush}}' /></Border>");
+    }
+
+    /// <summary>
+    /// Loads each project row's photo, and reloads it when it's changed: set, cleared,
+    /// deleted or moved. A row without one keeps its monogram.
+    /// </summary>
+    private async Task LoadRowPhotosAsync()
+    {
+        var rows = _rowPhotos.ToList();
+        var assets = await _services.WithStoreAsync(s => rows.ToDictionary(r => r.Key, r => s.ProjectPhoto(r.Key)?.Asset, Ids.Comparer));
+        foreach (var (projectId, row) in rows)
+        {
+            var asset = assets[projectId];
+            if (Ids.Comparer.Equals(asset?.Id, row.AssetId) && (asset is null || row.Image.Source is not null)) continue;
+            row.AssetId = asset?.Id;
+            row.Image.Source = null;
+            if (asset is null || await _services.Thumbnails.PathFor(asset) is not { } path || row.AssetId != asset.Id) continue;
+            try
+            {
+                var bitmap = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage { DecodePixelWidth = 80, DecodePixelType = Microsoft.UI.Xaml.Media.Imaging.DecodePixelType.Physical };
+                using (var stream = File.OpenRead(path)) await bitmap.SetSourceAsync(stream.AsRandomAccessStream());
+                if (row.AssetId == asset.Id) row.Image.Source = bitmap;
+            }
+            catch (Exception)
+            {
+                // Without a thumbnail the monogram shows.
+            }
+        }
+    }
+
     private static Button SmallButton(string glyph, string tip)
     {
         var button = new Button
@@ -244,13 +295,54 @@ public sealed partial class MainWindow : Window
     private static void AutomationName(UIElement element, string name) =>
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(element, name);
 
+    /// <summary>A project row's picture: the project photo once loaded, else the monogram under it.</summary>
+    private sealed class RowPhoto(Image image)
+    {
+        public Image Image { get; } = image;
+        public string? AssetId { get; set; }
+    }
+
+    private readonly Dictionary<string, RowPhoto> _rowPhotos = new(Ids.Comparer);
+
+    /// <summary>
+    /// A project's row (screens.md, "Sidebar"): its photo or monogram, its name in
+    /// semibold with the status tag, and its summary underneath.
+    /// </summary>
     private NavigationViewItem ProjectItem(Project project)
     {
-        var content = new Grid { ColumnSpacing = 8 };
-        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var content = new Grid { ColumnSpacing = 10, Padding = new Thickness(0, 3, 0, 3) };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 4, 0, 4) };
-        text.Children.Add(new TextBlock { Text = project.Name, TextTrimming = TextTrimming.CharacterEllipsis });
+        content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        var picture = new Grid
+        {
+            Width = 40, Height = 40, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+            Background = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"],
+        };
+        picture.Children.Add(new TextBlock
+        {
+            Text = BenchBook.Core.Projects.ProjectMonogram.Text(project.Name),
+            FontSize = 12,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var image = new Image { Stretch = Microsoft.UI.Xaml.Media.Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        picture.Children.Add(image);
+        _rowPhotos[project.Id] = new RowPhoto(image);
+        content.Children.Add(picture);
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
+        Grid.SetColumn(text, 1);
+        var nameRow = new Grid { ColumnSpacing = 6 };
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        nameRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        nameRow.Children.Add(new TextBlock { Text = project.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        var tag = StatusTag(project.Status);
+        Grid.SetColumn(tag, 1);
+        nameRow.Children.Add(tag);
+        text.Children.Add(nameRow);
         var summary = Words.ProjectSummary(project, _kits[project.Id].ToList());
         if (summary.Length > 0)
             text.Children.Add(new TextBlock
@@ -261,15 +353,6 @@ public sealed partial class MainWindow : Window
                 TextTrimming = TextTrimming.CharacterEllipsis,
             });
         content.Children.Add(text);
-        var status = new FontIcon
-        {
-            Glyph = Words.StatusGlyph(project.Status),
-            FontSize = 12,
-            Foreground = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
-        };
-        ToolTipService.SetToolTip(status, Words.StatusName(project.Status));
-        Grid.SetColumn(status, 1);
-        content.Children.Add(status);
 
         var item = new NavigationViewItem { Content = content, Tag = project, AllowDrop = true };
         // References dropped here move to the project; holding Ctrl copies them, as in Explorer.
@@ -322,7 +405,6 @@ public sealed partial class MainWindow : Window
                 Text = Words.StatusName(option),
                 GroupName = "projectStatus",
                 IsChecked = (project.Status ?? ProjectStatus.Researching) == option,
-                Icon = new FontIcon { Glyph = Words.StatusGlyph(option) },
             };
             choice.Click += async (_, _) => await SetStatus(project, option);
             statusMenu.Items.Add(choice);

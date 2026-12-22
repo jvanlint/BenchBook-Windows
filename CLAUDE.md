@@ -199,6 +199,15 @@ Windows project, not there). As of Mac `60610fc` (after 1.7.1):
   tile, the header and the entry sheet use either kind, deleting or moving it
   clears it, and project files carry it (`ProjectPhotoEntry.Valid`). A copy
   isn't the photo.
+- **Done:** project rows in the sidebar (#28, Mac `3df0e35`;
+  `MainWindow.ProjectItem`, `Core\Projects\ProjectMonogram.cs`): the project
+  photo (40 px, 6 px corners) or the monogram, the name in semibold, the
+  status tag (`BenchBookStatus*Brush` theme resources in `App.xaml`, made with
+  `XamlReader` so they follow the theme), and the summary. Row photos reload
+  on every library change. Status menus have no icons; the project page's
+  header keeps its status icon, as the spec doesn't change it. The Mac turns
+  the tag white in an accent-filled selected row; Windows' selection is a
+  light highlight, so the colours stay.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

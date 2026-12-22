@@ -28,7 +28,6 @@ public sealed partial class ProjectEditorDialog : ContentDialog
         foreach (var status in ProjectStatus.All)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            row.Children.Add(new FontIcon { Glyph = Words.StatusGlyph(status), FontSize = 14 });
             row.Children.Add(new TextBlock { Text = Words.StatusName(status) });
             StatusBox.Items.Add(row);
         }

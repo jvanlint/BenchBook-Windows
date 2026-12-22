@@ -9,6 +9,40 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- A project's status tag in the sidebar: its colour on a light tint of it (screens.md, "Sidebar"). -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingBrush" Color="#FF4D6075" />
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingTintBrush" Color="#244D6075" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressBrush" Color="#FF8A5A22" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressTintBrush" Color="#248A5A22" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedBrush" Color="#FF6E6E73" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedTintBrush" Color="#246E6E73" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedBrush" Color="#FF33703F" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedTintBrush" Color="#2433703F" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingBrush" Color="#FFA9BBCF" />
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingTintBrush" Color="#24A9BBCF" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressBrush" Color="#FFE2B47E" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressTintBrush" Color="#24E2B47E" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedBrush" Color="#FFAEAEB2" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedTintBrush" Color="#24AEAEB2" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedBrush" Color="#FF8BCB98" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedTintBrush" Color="#248BCB98" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="BenchBookStatusResearchingTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="BenchBookStatusInProgressTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="BenchBookStatusPausedTintBrush" Color="Transparent" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="BenchBookStatusCompletedTintBrush" Color="Transparent" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
             <!-- A settings card, as in Windows Settings, from standard brushes. -->
             <Style x:Key="CardStyle" TargetType="Border">
                 <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
