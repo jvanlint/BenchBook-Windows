@@ -189,12 +189,14 @@ public class BackupTests
     // MARK: Refusals
 
     [Fact]
-    public void AFormatOneBackupSaysItCameFromAnOlderMac()
+    public void AMacBackupPointsToExportingProjects()
     {
         using var library = new TestLibrary();
-        var path = Path.Combine(library.Root, "old.benchbookbackup");
+        var path = Path.Combine(library.Root, "mac.benchbookbackup");
         File.WriteAllBytes(path, "AA01 not a zip"u8.ToArray());
-        Assert.Contains("older BenchBook for Mac", Refuse(library, path));
+        var message = Refuse(library, path);
+        Assert.Contains("can only be restored on a Mac", message);
+        Assert.Contains("Export Project", message);
     }
 
     [Fact]

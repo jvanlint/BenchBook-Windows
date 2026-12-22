@@ -13,14 +13,17 @@ shopping list) and aftermarket parts. Everything stays on the user's computer.
 
 BenchBook for Mac 1.0 is released. Its code is public at
 https://github.com/jvanlint/BenchBook. The Windows app is a separate, native app
-that reads and writes the same backups.
+that imports and exports the same project files. Libraries don't move between
+the two (decided in the spec, December 2026): each app backs up and restores
+its own library, the Mac in format 1 and Windows in format 2, and someone
+moving across exports their projects on one and imports them on the other.
 
 ## Read these first, in order
 
 1. `..\BenchBook\spec\README.md`: what the spec covers, and the terms it uses.
 2. `..\BenchBook\spec\windows-app.md`: the plan: technology, screens, phases, open decisions.
-3. `..\BenchBook\spec\library-format.md`: the backup format. It's the contract with the Mac
-   app, so follow it exactly.
+3. `..\BenchBook\spec\library-format.md`: the library layout, the Windows backup format and
+   the project file. The project file is the contract with the Mac app, so follow it exactly.
 4. `..\BenchBook\spec\behaviour.md`: the rules. The ones marked **(stored)** must give
    exactly the same results as the Mac.
 5. `..\BenchBook\spec\screens.md` and `..\BenchBook\spec\screens\`: every screen and its wording.
@@ -31,10 +34,9 @@ fixed. Don't guess.
 
 ## Before writing Windows code
 
-Phase 1 happens on the Mac: the Mac app writes and reads format 2 backups,
-and a sample backup is added under `..\BenchBook\spec\fixtures\`. Check that it's done
-before building backup or restore, because the Windows tests rely on that
-sample.
+Phase 1 happened on the Mac: the shared format fixtures under
+`..\BenchBook\spec\fixtures\format\`, which the Windows tests read. The Mac
+doesn't write or restore format 2 backups, and won't.
 
 Then decide the open questions in `windows-app.md` with the user, starting with
 the PDF library and the repository.

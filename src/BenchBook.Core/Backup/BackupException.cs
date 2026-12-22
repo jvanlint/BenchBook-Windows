@@ -7,7 +7,7 @@ public sealed class BackupException(string message, Exception? inner = null) : E
         new("This isn't a BenchBook backup, or it's damaged.", inner);
 
     public static BackupException FormatOne() =>
-        new("This backup was made by an older BenchBook for Mac, which only a Mac can read. On the Mac, update BenchBook and back up again, then restore that backup here.");
+        new("This backup was made by BenchBook for Mac, and can only be restored on a Mac. To bring your projects to this PC, export them on the Mac (Project › Export Project…) and import them here.");
 
     public static BackupException NewerFormat() =>
         new("This backup was made by a newer version of BenchBook. Update BenchBook, then restore it.");
