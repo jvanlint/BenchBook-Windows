@@ -59,6 +59,9 @@ public sealed partial class ReferenceTile : ObservableObject
 
     [ObservableProperty] public partial string? PictureNote { get; set; }
 
+    /// <summary>The picture's height, from the status bar's thumbnail size (#33).</summary>
+    [ObservableProperty] public partial double PictureHeight { get; set; }
+
     public Visibility PictureVisibility => Picture is not null && !IsSiteIcon ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IconVisibility => IsSiteIcon ? Visibility.Visible : Visibility.Collapsed;
     public Visibility TextVisibility => Picture is null && TextPreview.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

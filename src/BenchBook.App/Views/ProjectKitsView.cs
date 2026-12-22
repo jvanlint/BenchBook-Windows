@@ -10,14 +10,29 @@ using Microsoft.UI.Xaml.Media;
 namespace BenchBook.App.Views;
 
 /// <summary>A project's Kits tab (screens.md, "Project Kits tab"): the kits this build uses.</summary>
-internal sealed partial class ProjectKitsView : UserControl
+internal sealed partial class ProjectKitsView : UserControl, IWorkspaceStatus
 {
     private static readonly string[] Widths = ["48", "2*", "80", "130", "44"];
 
     private readonly AppServices _services;
     private readonly Project _project;
     private readonly Action _changed;
-    private readonly TextBlock _summary = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
+    private List<Kit> _kits = [];
+
+    public event EventHandler? StatusChanged;
+
+    /// <summary>"2 kits · 1 not owned · 1 selected" (#33).</summary>
+    public List<StatusPart> StatusParts
+    {
+        get
+        {
+            var notOwned = _kits.Count(k => !k.Owned);
+            var parts = new List<StatusPart> { new(KitText.Count(_kits.Count)) };
+            if (notOwned > 0) parts.Add(new StatusPart($"{notOwned:N0} not owned"));
+            parts.AddRange(StatusText.Selected(_list.SelectedItems.Count));
+            return parts;
+        }
+    }
     private readonly ListView _list;
     private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
@@ -37,6 +52,7 @@ internal sealed partial class ProjectKitsView : UserControl
             if ((e.OriginalSource as FrameworkElement)?.DataContext is Kit kit) await Edit(kit);
         };
         _list.ContextRequested += List_ContextRequested;
+        _list.SelectionChanged += (_, _) => StatusChanged?.Invoke(this, EventArgs.Empty);
         // Delete removes from the project without asking; the kits stay in the catalogue.
         _list.KeyDown += (_, e) =>
         {
@@ -45,10 +61,10 @@ internal sealed partial class ProjectKitsView : UserControl
         (string Title, string? SortKey)[] columns = [("Picture", null), ("Kit", null), ("Scale", null), ("Status", null), ("Link", null)];
         _header = TableRows.Header(_layout.Widths(columns.Select(c => c.Title).ToArray(), Widths), columns, null, true, null, _layout);
 
+        // The counts are in the status bar.
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.Children.Add(_summary);
         _top = Buttons();
         Grid.SetColumn(_top, 1);
         top.Children.Add(_top);
@@ -96,14 +112,13 @@ internal sealed partial class ProjectKitsView : UserControl
     {
         var kits = KitText.Sorted(_services.WithStore(s => s.ProjectKits(_project.Id)));
         _list.ItemsSource = kits;
-        var notOwned = kits.Count(k => !k.Owned);
-        _summary.Text = notOwned > 0 ? $"{KitText.Count(kits.Count)} · {notOwned:N0} not owned" : KitText.Count(kits.Count);
+        _kits = kits;
+        StatusChanged?.Invoke(this, EventArgs.Empty);
 
         var empty = kits.Count == 0;
         _empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         _list.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         _header.Visibility = _list.Visibility;
-        _summary.Visibility = _list.Visibility;
         _top.Visibility = _list.Visibility;
     }
 

@@ -1,6 +1,7 @@
 using BenchBook.Core;
 using BenchBook.Core.Capture;
 using BenchBook.Core.Links;
+using BenchBook.Core.Model;
 using Microsoft.UI.Dispatching;
 using BenchBook.Core.Settings;
 using BenchBook.Core.Store;
@@ -47,6 +48,7 @@ public sealed class AppServices : IDisposable, IStoreAccess
         if (ids.Count == 0) return;
         lock (_linkQueueLock)
         {
+            foreach (var id in ids) _fetching[id] = _fetching.GetValueOrDefault(id) + 1;
             _linkQueue = _linkQueue.ContinueWith(async _ =>
             {
                 foreach (var id in ids)
@@ -54,15 +56,35 @@ public sealed class AppServices : IDisposable, IStoreAccess
                     bool saved;
                     try { saved = await Links.Refresh(id); }
                     catch (Exception) { saved = false; } // The library may have closed for a restore.
-                    if (saved) _dispatcher.TryEnqueue(() =>
+                    lock (_linkQueueLock)
                     {
+                        if (_fetching.TryGetValue(id, out var waiting) && waiting > 1) _fetching[id] = waiting - 1;
+                        else _fetching.Remove(id);
+                    }
+                    _dispatcher.TryEnqueue(() =>
+                    {
+                        FetchingChanged?.Invoke(this, EventArgs.Empty);
+                        if (!saved) return;
                         LinkDetailsSaved?.Invoke(this, id);
                         NotifyLibraryChanged();
                     });
                 }
             }, TaskScheduler.Default).Unwrap();
         }
+        _dispatcher.TryEnqueue(() => FetchingChanged?.Invoke(this, EventArgs.Empty));
     }
+
+    /// <summary>References waiting for their details, or being fetched now, with how many times each is queued.</summary>
+    private readonly Dictionary<string, int> _fetching = new(Ids.Comparer);
+
+    /// <summary>The references whose details are waiting or being fetched, for the status bar (#33).</summary>
+    public IReadOnlyList<string> FetchingIds
+    {
+        get { lock (_linkQueueLock) return _fetching.Keys.ToList(); }
+    }
+
+    /// <summary>Raised on the UI thread when <see cref="FetchingIds"/> changes.</summary>
+    public event EventHandler? FetchingChanged;
 
     public Thumbnails Thumbnails { get; }
     public ReferenceImporter Importer { get; }

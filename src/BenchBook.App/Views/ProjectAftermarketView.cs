@@ -12,13 +12,31 @@ using Microsoft.UI.Xaml.Media.Imaging;
 namespace BenchBook.App.Views;
 
 /// <summary>A project's Aftermarket tab (screens.md, "Aftermarket tab").</summary>
-internal sealed partial class ProjectAftermarketView : UserControl
+internal sealed partial class ProjectAftermarketView : UserControl, IWorkspaceStatus
 {
     private static readonly string[] Widths = ["48", "2*", "1*", "1*", "1*", "150", "44"];
 
     private readonly AppServices _services;
     private readonly Project _project;
-    private readonly TextBlock _summary = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
+    private List<AftermarketItem> _items = [];
+
+    public event EventHandler? StatusChanged;
+
+    /// <summary>"3 parts · 1 considering · 1 ordered · 2 selected" (#33): only parts still to come are counted by status, as on the Mac.</summary>
+    public List<StatusPart> StatusParts
+    {
+        get
+        {
+            var parts = new List<StatusPart> { StatusText.Count(_items.Count, "part", "parts") };
+            foreach (var status in new[] { "considering", "ordered" })
+            {
+                var count = _items.Count(i => i.Status == status);
+                if (count > 0) parts.Add(new StatusPart($"{count:N0} {AftermarketKinds.StatusName(status).ToLowerInvariant()}"));
+            }
+            parts.AddRange(StatusText.Selected(_list.SelectedItems.Count));
+            return parts;
+        }
+    }
     private readonly ListView _list;
     private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
@@ -36,6 +54,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
             if ((e.OriginalSource as FrameworkElement)?.DataContext is AftermarketItem item) await Edit(item);
         };
         _list.ContextRequested += List_ContextRequested;
+        _list.SelectionChanged += (_, _) => StatusChanged?.Invoke(this, EventArgs.Empty);
         _list.KeyDown += async (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; await Delete(Selected()); }
@@ -49,7 +68,7 @@ internal sealed partial class ProjectAftermarketView : UserControl
         var top = new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.Children.Add(_summary);
+        // The counts are in the status bar.
         Grid.SetColumn(add, 1);
         top.Children.Add(add);
 
@@ -88,17 +107,13 @@ internal sealed partial class ProjectAftermarketView : UserControl
         var sorted = AftermarketKinds.Sorted(items);
         _list.ItemsSource = sorted;
 
-        // "3 parts · 1 considering · 2 in stash".
-        var parts = new List<string> { $"{sorted.Count:N0} {(sorted.Count == 1 ? "part" : "parts")}" };
-        parts.AddRange(sorted.GroupBy(i => i.Status).OrderBy(g => AftermarketKinds.StatusRank(g.Key))
-            .Select(g => $"{g.Count():N0} {AftermarketKinds.StatusName(g.Key).ToLowerInvariant()}"));
-        _summary.Text = string.Join(" · ", parts);
+        _items = sorted;
+        StatusChanged?.Invoke(this, EventArgs.Empty);
 
         var empty = sorted.Count == 0;
         _empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         _list.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         _header.Visibility = _list.Visibility;
-        _summary.Visibility = _list.Visibility;
     }
 
     private void Changed()

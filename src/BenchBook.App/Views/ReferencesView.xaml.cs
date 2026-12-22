@@ -17,11 +17,43 @@ using Windows.Storage.Streams;
 namespace BenchBook.App.Views;
 
 /// <summary>A project's References tab (screens.md, "References tab").</summary>
-public sealed partial class ReferencesView : UserControl
+public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
 {
     private AppServices _services = null!;
     private Project _project = null!;
     private List<ReferenceTile> _tiles = [];
+    private int _visibleCount;
+    private double _tileSize = GalleryTileSize.Standard;
+
+    /// <summary>The height of a tile below its picture: the title's two lines, the details and a row of tags.</summary>
+    private const double TileTextHeight = 116;
+
+    // MARK: Status bar (#33)
+
+    public event EventHandler? StatusChanged;
+
+    /// <summary>"25 references · 3 selected", or "8 of 25" while filtered.</summary>
+    List<StatusPart> IWorkspaceStatus.StatusParts =>
+    [
+        _kind is not null || _tags.Count > 0 ? new StatusPart($"{_visibleCount:N0} of {_tiles.Count:N0}") : StatusText.Count(_tiles.Count, "reference", "references"),
+        .. StatusText.Selected(Gallery.SelectedItems.Count),
+    ];
+
+    string? IWorkspaceStatus.TileSizeKey => "references";
+
+    bool IWorkspaceStatus.HasTiles => _tiles.Count > 0;
+
+    void IWorkspaceStatus.SetTileSize(double size)
+    {
+        _tileSize = size;
+        var height = GalleryTileSize.PictureHeight(size);
+        foreach (var tile in _tiles) tile.PictureHeight = height;
+        GalleryTileSize.Apply(Gallery, size, TileTextHeight);
+    }
+
+    private void Gallery_SizeChanged(object sender, SizeChangedEventArgs e) => GalleryTileSize.Apply(Gallery, _tileSize, TileTextHeight);
+
+    private void StatusNowChanged() => StatusChanged?.Invoke(this, EventArgs.Empty);
     /// <summary>The References tips, one at a time, above the grid.</summary>
     private TeachingTip? _tip;
 
@@ -129,7 +161,12 @@ public sealed partial class ReferencesView : UserControl
     {
         var (entries, photoId) = await _services.WithStoreAsync(s => (s.ProjectReferences(_project.Id), s.Project(_project.Id)?.ProjectPhotoId));
         var selected = Gallery.SelectedItems.OfType<ReferenceTile>().Select(t => t.Reference.Id).ToHashSet(Ids.Comparer);
-        _tiles = entries.Select(e => new ReferenceTile(e) { IsProjectPhoto = Ids.Comparer.Equals(e.Reference.Id, photoId) && ProjectPhotoEntry.CanBe(e.Reference) }).ToList();
+        var pictureHeight = GalleryTileSize.PictureHeight(_tileSize);
+        _tiles = entries.Select(e => new ReferenceTile(e)
+        {
+            IsProjectPhoto = Ids.Comparer.Equals(e.Reference.Id, photoId) && ProjectPhotoEntry.CanBe(e.Reference),
+            PictureHeight = pictureHeight,
+        }).ToList();
 
         // Drop filters that no longer match anything in the project.
         if (_kind is not null && _tiles.All(t => t.Reference.Kind != _kind)) _kind = null;
@@ -158,6 +195,9 @@ public sealed partial class ReferencesView : UserControl
             foreach (var tile in visible.Where(t => reselect.Contains(t.Reference.Id))) Gallery.SelectedItems.Add(tile);
 
         BuildFilterBar(visible.Count);
+        _visibleCount = visible.Count;
+        GalleryTileSize.Apply(Gallery, _tileSize, TileTextHeight);
+        StatusNowChanged();
         var empty = _tiles.Count == 0;
         EmptyState.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         FilterBar.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
@@ -228,7 +268,6 @@ public sealed partial class ReferencesView : UserControl
 
         var active = _kind is not null || _tags.Count > 0;
         FilterSummary.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        FilterCount.Text = $"{visibleCount:N0} of {_tiles.Count:N0}";
     }
 
     private void SetKind(string? kind)
@@ -616,6 +655,7 @@ public sealed partial class ReferencesView : UserControl
             _earlierSelectionLost = DateTime.UtcNow;
         }
         _selectionNow = now;
+        StatusNowChanged();
     }
 
     private async void Gallery_KeyDown(object sender, KeyRoutedEventArgs e)

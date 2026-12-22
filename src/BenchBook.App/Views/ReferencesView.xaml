@@ -14,7 +14,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Filter bar: a type menu, a chip for every tag in the project, and the count when filtered. -->
+        <!-- Filter bar: a type menu, a chip for every tag in the project, and Clear when filtered. -->
         <Grid x:Name="FilterBar" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
@@ -31,7 +31,7 @@
                 <StackPanel x:Name="TagFilters" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" />
             </ScrollViewer>
             <StackPanel Grid.Column="2" x:Name="FilterSummary" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
-                <TextBlock x:Name="FilterCount" VerticalAlignment="Center" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <!-- How many match is in the status bar (#33). -->
                 <Button Content="Clear" Click="ClearFilters_Click" ToolTipService.ToolTip="Show all references" />
             </StackPanel>
         </Grid>
@@ -46,12 +46,20 @@
             DoubleTapped="Gallery_DoubleTapped"
             PreviewKeyDown="Gallery_KeyDown"
             ContextRequested="Gallery_ContextRequested"
+            SizeChanged="Gallery_SizeChanged"
             AutomationProperties.Name="References">
+            <!-- Tiles fill the slot the status bar's thumbnail size gives them (#33). -->
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </Style>
+            </GridView.ItemContainerStyle>
             <GridView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ReferenceTile">
-                    <!-- One fixed size for every tile: the grid sizes all tiles like the first, so room is kept for two title lines and a row of tags. -->
-                    <StackPanel Width="220" Height="256" Padding="6" Spacing="4" AutomationProperties.Name="{x:Bind Title}">
-                        <Grid Height="140" CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                    <!-- One size for every tile, set by the grid's panel, so room is kept for two title lines and a row of tags. -->
+                    <StackPanel Padding="6" Spacing="4" AutomationProperties.Name="{x:Bind Title}">
+                        <Grid Height="{x:Bind PictureHeight, Mode=OneWay}" CornerRadius="6" Background="{ThemeResource SubtleFillColorSecondaryBrush}">
                             <Image Source="{x:Bind Picture, Mode=OneWay}" Stretch="UniformToFill"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"
                                    Visibility="{x:Bind PictureVisibility, Mode=OneWay}" />

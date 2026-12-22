@@ -34,6 +34,18 @@ public sealed partial class LibraryStore
     public List<ReferenceEntry> ProjectReferences(string projectId) =>
         Entries(ReferencesTable.ReadWhere(_connection, "projectId = $id", ("$id", projectId)));
 
+    /// <summary>The ids of a project's references, without reading the references themselves.</summary>
+    public HashSet<string> ProjectReferenceIds(string projectId)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT id FROM reference_items WHERE projectId = $id";
+        command.Parameters.AddWithValue("$id", projectId);
+        using var reader = command.ExecuteReader();
+        var ids = new HashSet<string>(Ids.Comparer);
+        while (reader.Read()) ids.Add(reader.GetString(0));
+        return ids;
+    }
+
     /// <summary>References by id, in the order given. Missing ones are left out.</summary>
     public List<ReferenceEntry> ReferenceEntries(IEnumerable<string> ids)
     {

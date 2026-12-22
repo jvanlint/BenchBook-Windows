@@ -18,6 +18,7 @@ public sealed partial class ProjectPage : Page
     private ProjectAftermarketView? _aftermarket;
     private ProjectKitsView? _kits;
     private BuildPhotosView? _photos;
+    private WorkspaceStatusBar? _status;
 
     public ProjectPage()
     {
@@ -36,8 +37,14 @@ public sealed partial class ProjectPage : Page
         ShowEntrySheetButton();
         _args.Services.EntrySheetStarted += EntrySheetStarted;
         _args.Services.LibraryChanged += LibraryChanged;
+        StatusHost.Content = _status = new WorkspaceStatusBar(_args.Services, project.Id);
+        ShowStatus();
         await References.ShowAsync(_args.Services, project);
     }
+
+    /// <summary>The status bar follows the tab that's shown.</summary>
+    private void ShowStatus() =>
+        _status?.Show(Tabs.SelectedItem == ReferencesTab ? References : OtherTab.Content as IWorkspaceStatus);
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -45,6 +52,7 @@ public sealed partial class ProjectPage : Page
         if (_args is null) return;
         _args.Services.EntrySheetStarted -= EntrySheetStarted;
         _args.Services.LibraryChanged -= LibraryChanged;
+        _status?.Show(null);
     }
 
     /// <summary>The project photo may have been set, deleted or moved, in References or elsewhere.</summary>
@@ -133,7 +141,11 @@ public sealed partial class ProjectPage : Page
         NewNoteButton.Visibility = references ? Visibility.Visible : Visibility.Collapsed;
         AddPhotosButton.Visibility = photos ? Visibility.Visible : Visibility.Collapsed;
         OtherTab.Visibility = references ? Visibility.Collapsed : Visibility.Visible;
-        if (_args is null || references) return;
+        if (_args is null || references)
+        {
+            ShowStatus();
+            return;
+        }
         // Each tab is made the first time it's shown.
         OtherTab.Content = sender.SelectedItem == KitsTab
             ? _kits ??= new ProjectKitsView(_args.Services, _args.Project, ShowSummary)
@@ -142,6 +154,7 @@ public sealed partial class ProjectPage : Page
                 : sender.SelectedItem == AftermarketTab
                     ? _aftermarket ??= new ProjectAftermarketView(_args.Services, _args.Project)
                     : _photos ??= new BuildPhotosView(_args.Services, _args.Project, () => _ = ShowProjectPhoto(), () => Tabs.SelectedItem = ReferencesTab);
+        ShowStatus();
     }
 
     // Kits, References, Paint, Aftermarket, Build Photos: Ctrl+1 to Ctrl+5, as the Mac's ⌘1 to ⌘5.

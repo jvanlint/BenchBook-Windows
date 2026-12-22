@@ -22,6 +22,8 @@ public sealed class AppSettings
     public List<string> HiddenKitColumns { get; set; } = [];
     /// <summary>Column widths the user dragged, in pixels, by table and then column. Windows only.</summary>
     public Dictionary<string, Dictionary<string, double>> ColumnWidths { get; set; } = [];
+    /// <summary>The thumbnail size chosen in a gallery's status bar, by gallery ("references", "buildPhotos"). Kept on this PC, not in the library (#33).</summary>
+    public Dictionary<string, double> TileSizes { get; set; } = [];
     public DateTimeOffset? LastBackup { get; set; }
     /// <summary>Whether BenchBook checks for updates once a day; null until the user's been asked, on the second launch.</summary>
     public bool? CheckForUpdatesAutomatically { get; set; }

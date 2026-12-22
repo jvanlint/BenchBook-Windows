@@ -11,13 +11,17 @@ using Microsoft.UI.Xaml.Media;
 namespace BenchBook.App.Views;
 
 /// <summary>A project's Paint tab (screens.md, "Paint tab").</summary>
-internal sealed partial class ProjectPaintView : UserControl
+internal sealed partial class ProjectPaintView : UserControl, IWorkspaceStatus
 {
     private static readonly string[] Widths = ["24", "2*", "140", "1*", "1.2*", "1.2*", "60"];
 
     private readonly AppServices _services;
     private readonly Project _project;
-    private readonly StackPanel _summary = new() { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+    private List<StatusPart> _status = [];
+
+    public event EventHandler? StatusChanged;
+
+    public List<StatusPart> StatusParts => [.. _status, .. StatusText.Selected(_list.SelectedItems.Count)];
     private readonly ListView _list;
     private readonly ColumnLayout _layout;
     private readonly FrameworkElement _header;
@@ -32,6 +36,7 @@ internal sealed partial class ProjectPaintView : UserControl
         _list = TableRows.List(FillRow);
         _layout = new ColumnLayout(services, "projectPaint", _list);
         _list.ContextRequested += List_ContextRequested;
+        _list.SelectionChanged += (_, _) => StatusChanged?.Invoke(this, EventArgs.Empty);
         _list.KeyDown += async (_, e) =>
         {
             if (e.Key == Windows.System.VirtualKey.Delete && Selected().Count > 0) { e.Handled = true; await Remove(Selected()); }
@@ -49,7 +54,7 @@ internal sealed partial class ProjectPaintView : UserControl
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        top.Children.Add(_summary);
+        // The counts are in the status bar.
         Grid.SetColumn(addColour, 1);
         Grid.SetColumn(addPaint, 2);
         top.Children.Add(addColour);
@@ -90,34 +95,26 @@ internal sealed partial class ProjectPaintView : UserControl
         _services.NotifyLibraryChanged();
     }
 
-    /// <summary>"4 paints · 2 to buy · 1 colour without paint". "To buy" and "without paint" only show when there are any.</summary>
+    /// <summary>"4 paints · 2 to buy · 1 colour without paint" in the status bar (#33). "To buy" and "without paint" only show when there are any.</summary>
     private void ShowSummary(List<ProjectPaint> rows)
     {
-        _summary.Children.Clear();
         var chosen = rows.Where(r => _catalogue.Paint(r.PaintId) is not null).ToList();
         // A mix's paints you don't own count, not the mix.
         var toBuy = chosen.SelectMany(r => _catalogue.ShoppingPaints(_catalogue.Paint(r.PaintId)!))
             .Where(p => !_catalogue.OwnedIds.Contains(p.Id)).Select(p => p.Id).Distinct(Ids.Comparer).Count();
         var unchosen = rows.Count - chosen.Count;
-        _summary.Children.Add(TableRows.Text($"{chosen.Count:N0} {(chosen.Count == 1 ? "paint" : "paints")}", secondary: true));
-        if (toBuy > 0)
-        {
-            var orange = new SolidColorBrush(NamedColors.Color("orange")!.Value);
-            var buy = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            buy.Children.Add(new FontIcon { Glyph = "\uE7BF", FontSize = 12, Foreground = orange });
-            buy.Children.Add(new TextBlock { Text = $"{toBuy:N0} to buy", Foreground = orange });
-            _summary.Children.Add(buy);
-            TipViews.Show(_services, _tip, BenchBook.Core.Onboarding.Tips.PaintsToBuy, buy, TeachingTipPlacementMode.Bottom);
-        }
-        else if (_tip.IsOpen)
-            TipViews.Hide(_tip);
-        if (unchosen > 0)
-        {
-            var without = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-            without.Children.Add(PaintSwatch.Make((string?)null, 12));
-            without.Children.Add(TableRows.Text($"{unchosen:N0} {(unchosen == 1 ? "colour" : "colours")} without paint", secondary: true));
-            _summary.Children.Add(without);
-        }
+        var parts = new List<StatusPart> { StatusText.Count(chosen.Count, "paint", "paints") };
+        if (toBuy > 0) parts.Add(new StatusPart($"{toBuy:N0} to buy", ToBuy: true));
+        if (unchosen > 0) parts.Add(StatusText.Count(unchosen, "colour without paint", "colours without paint"));
+        _status = parts;
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The Paints to Buy tip points at "to buy" in the status bar, once it's there.</summary>
+    public void ToBuyShown(FrameworkElement? element)
+    {
+        if (element is not null) TipViews.Show(_services, _tip, BenchBook.Core.Onboarding.Tips.PaintsToBuy, element, TeachingTipPlacementMode.Top);
+        else if (_tip.IsOpen) TipViews.Hide(_tip);
     }
 
     private void ShowEmpty(bool empty)
@@ -125,7 +122,6 @@ internal sealed partial class ProjectPaintView : UserControl
         _empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         _list.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         _header.Visibility = _list.Visibility;
-        _summary.Visibility = _list.Visibility;
         if (!empty || _empty.Children.Count > 0) return;
         _empty.Children.Add(new TextBlock { Text = "No Paint", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], HorizontalAlignment = HorizontalAlignment.Center });
         _empty.Children.Add(new TextBlock

@@ -28,7 +28,7 @@ internal sealed class PhotoGroup(BuildPhotoGroup group) : List<BuildPhotoEntry>(
 /// A project's Build Photos tab (screens.md, "Build Photos tab"): the user's
 /// own photos of the build, completed first, then work in progress by day.
 /// </summary>
-internal sealed partial class BuildPhotosView : UserControl
+internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
 {
     private const string TileTemplate =
         "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid /></DataTemplate>";
@@ -53,6 +53,32 @@ internal sealed partial class BuildPhotosView : UserControl
 
     private List<BuildPhotoEntry> _ordered = [];
     private string? _projectPhotoId;
+    private double _tileSize = GalleryTileSize.Standard;
+
+    /// <summary>The height of a tile below its picture: the caption's two lines, the stage line and a row of tags.</summary>
+    private const double TileTextHeight = 108;
+
+    // MARK: Status bar (#33)
+
+    public event EventHandler? StatusChanged;
+
+    /// <summary>"14 build photos · 2 selected".</summary>
+    public List<StatusPart> StatusParts =>
+        [StatusText.Count(_ordered.Count, "build photo", "build photos"), .. StatusText.Selected(_gallery.SelectedItems.Count)];
+
+    public string? TileSizeKey => "buildPhotos";
+
+    public bool HasTiles => _ordered.Count > 0;
+
+    public void SetTileSize(double size)
+    {
+        _tileSize = size;
+        // Tiles already made get the new picture height; the rest are made with it.
+        var height = GalleryTileSize.PictureHeight(size);
+        foreach (var container in _gallery.ItemsPanelRoot?.Children.OfType<GridViewItem>() ?? [])
+            if (container.ContentTemplateRoot is Grid { Children: [StackPanel { Children: [Grid frame, ..] }] }) frame.Height = height;
+        GalleryTileSize.Apply(_gallery, size, TileTextHeight);
+    }
 
     public BuildPhotosView(AppServices services, Project project, Action projectPhotoChanged, Action showReferences)
     {
@@ -67,7 +93,9 @@ internal sealed partial class BuildPhotosView : UserControl
             SelectionMode = ListViewSelectionMode.Extended,
             CanDragItems = true,
             ItemTemplate = (DataTemplate)XamlReader.Load(TileTemplate),
+            ItemContainerStyle = TileContainerStyle(),
         };
+        _gallery.SizeChanged += (_, _) => GalleryTileSize.Apply(_gallery, _tileSize, TileTextHeight);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_gallery, "Build Photos");
         _gallery.GroupStyle.Add(new GroupStyle { HidesIfEmpty = true });
         _gallery.ChoosingGroupHeaderContainer += (_, args) =>
@@ -170,6 +198,18 @@ internal sealed partial class BuildPhotosView : UserControl
         var empty = _ordered.Count == 0;
         _empty.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         _gallery.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        GalleryTileSize.Apply(_gallery, _tileSize, TileTextHeight);
+        StatusChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Tiles fill the slot the status bar's thumbnail size gives them.</summary>
+    private static Style TileContainerStyle()
+    {
+        // The default style still applies underneath; this only stretches the tile.
+        var style = new Style(typeof(GridViewItem));
+        style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+        style.Setters.Add(new Setter(Control.VerticalContentAlignmentProperty, VerticalAlignment.Stretch));
+        return style;
     }
 
     private void Changed(IReadOnlyCollection<string>? select = null)
@@ -217,9 +257,9 @@ internal sealed partial class BuildPhotosView : UserControl
         grid.Children.Clear();
         grid.DataContext = entry;
         var photo = entry.Photo;
-        var tile = new StackPanel { Width = 220, Height = 248, Padding = new Thickness(6), Spacing = 4 };
+        var tile = new StackPanel { Padding = new Thickness(6), Spacing = 4 };
 
-        var frame = new Grid { Height = 140, CornerRadius = new CornerRadius(6), Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] };
+        var frame = new Grid { Height = GalleryTileSize.PictureHeight(_tileSize), CornerRadius = new CornerRadius(6), Background = (Brush)Application.Current.Resources["SubtleFillColorSecondaryBrush"] };
         var placeholder = new FontIcon { Glyph = "", FontSize = 36, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] };
         var image = new Image { Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         frame.Children.Add(placeholder);
@@ -596,6 +636,7 @@ internal sealed partial class BuildPhotosView : UserControl
             _earlierSelectionLost = DateTime.UtcNow;
         }
         _selectionNow = now;
+        StatusChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async void Gallery_KeyDown(object sender, KeyRoutedEventArgs e)

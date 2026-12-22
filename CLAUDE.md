@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `926b5b2` (after 1.7.5), everything is brought across:
+Windows project, not there). As of Mac `e7fd923` (after 1.7.5), everything is brought across:
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -232,6 +232,17 @@ Windows project, not there). As of Mac `926b5b2` (after 1.7.5), everything is br
   the store's favourite, as the page's copy of a project may be older.
   Project files leave it out; an import isn't one, Replace keeps the
   replaced project's. The 9.0.0 fixtures are in the tests.
+- **Done:** the status bar (#33, Mac #105; `Views\WorkspaceStatusBar.cs`).
+  The project page holds one bar under its tabs, the full width of the page,
+  and shows the current tab's `IWorkspaceStatus`: its counts, "· N
+  selected", and on References and Build Photos the thumbnail size slider
+  (`GalleryTileSize`, kept in `Settings.TileSizes`). The tiles' slot comes
+  from the GridView's `ItemsWrapGrid` (columns of at least the size,
+  stretched up to 1.45 times), and the picture's height from the size.
+  "Fetching N previews…" counts `AppServices.FetchingIds` that are this
+  project's. The count rows above the tables are gone; Aftermarket now
+  counts only Considering and Ordered, as the Mac does. The Paints to Buy tip
+  points at "to buy" in the bar.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.
