@@ -23,6 +23,16 @@ public sealed partial class LibraryStore
 
     public bool UpdateProject(Project project) => ProjectsTable.Update(_connection, project);
 
+    /// <summary>Adds the project to Favourites or takes it out, changing nothing else, not even its date. False if there's no such project.</summary>
+    public bool SetProjectFavorite(string projectId, bool favorite)
+    {
+        using var command = _connection.CreateCommand();
+        command.CommandText = "UPDATE projects SET favorite = $v WHERE id = $id";
+        command.Parameters.AddWithValue("$v", favorite ? 1L : DBNull.Value);
+        command.Parameters.AddWithValue("$id", projectId);
+        return command.ExecuteNonQuery() == 1;
+    }
+
     public ProjectContents ProjectContents(string projectId)
     {
         long Count(string sql)

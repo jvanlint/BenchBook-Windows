@@ -145,6 +145,8 @@ public static class ProjectExporter
         var photos = InOrder(library.BuildPhotos.Where(p => Mine(p.ProjectId))).ToList();
         var photoIds = new HashSet<string>(photos.Select(p => p.Id), Ids.Comparer);
         records.Projects.Add(project);
+        // A favourite is personal, and a project file is for sharing.
+        project.Favorite = null;
         // Only a build photo or image reference that's in the file.
         project.ProjectPhotoId = ProjectPhotoEntry.Valid(project, photos, library.References);
 

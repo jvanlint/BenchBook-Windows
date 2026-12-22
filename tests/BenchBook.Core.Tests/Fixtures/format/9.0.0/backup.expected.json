@@ -1,0 +1,522 @@
+{
+  "counts" : {
+    "aftermarketItems" : 1,
+    "assets" : 5,
+    "buildPhotos" : 1,
+    "buildPhotoTags" : 1,
+    "entrySheetItems" : 2,
+    "entrySheets" : 1,
+    "kits" : 2,
+    "markups" : 4,
+    "ownedPaints" : 2,
+    "paintMixParts" : 2,
+    "paints" : 4,
+    "projectPaints" : 3,
+    "projects" : 1,
+    "references" : 6,
+    "referenceTags" : 1,
+    "tags" : 2,
+    "videoMoments" : 1
+  },
+  "records" : {
+    "aftermarketItems" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.721Z",
+        "id" : "DB820FA6-B393-4944-AF40-88836A0925BA",
+        "imageAssetId" : "B19B36F6-1FB5-41E1-B89B-57CD5432B0CD",
+        "manufacturer" : "Example Resin",
+        "material" : "resin",
+        "notes" : "Needs the headrest sanded.",
+        "productName" : "Ejection seat",
+        "productNumber" : "ER-480",
+        "productUrl" : "https://example.com/seat",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "scaleCompatibility" : "1:48",
+        "status" : "inStash",
+        "type" : "seats",
+        "updatedAt" : "2026-12-22T05:57:56.723Z"
+      }
+    ],
+    "assets" : [
+      {
+        "byteCount" : 167,
+        "createdAt" : "2026-12-22T05:57:56.691Z",
+        "id" : "077A754E-0609-41E3-BC51-79351A51FE9A",
+        "mimeType" : "image/png",
+        "originalFilename" : "cockpit détail.png",
+        "originalRelativePath" : "Originals/077A754E-0609-41E3-BC51-79351A51FE9A.png",
+        "pixelHeight" : 6,
+        "pixelWidth" : 8,
+        "sha256" : "e76e88b592b26724c77bffef2798b61b31397196b37ff940c508672ffa861496",
+        "updatedAt" : "2026-12-22T05:57:56.691Z"
+      },
+      {
+        "byteCount" : 176,
+        "createdAt" : "2026-12-22T05:57:56.727Z",
+        "id" : "0F6C5E39-F255-4AC8-BB30-1A4F06B1B203",
+        "mimeType" : "image/png",
+        "originalFilename" : "box.png",
+        "originalRelativePath" : "Originals/0F6C5E39-F255-4AC8-BB30-1A4F06B1B203.png",
+        "pixelHeight" : 9,
+        "pixelWidth" : 12,
+        "sha256" : "e3ad4ded6b2798dbc03bf6e22c649240e2e713812924bfb23c08f0f946ee9389",
+        "updatedAt" : "2026-12-22T05:57:56.727Z"
+      },
+      {
+        "byteCount" : 4428,
+        "createdAt" : "2026-12-22T05:57:56.704Z",
+        "id" : "2C3C0345-3B95-4309-93BC-4A5E86800E9F",
+        "mimeType" : "application/pdf",
+        "originalFilename" : "manual.pdf",
+        "originalRelativePath" : "Originals/2C3C0345-3B95-4309-93BC-4A5E86800E9F.pdf",
+        "sha256" : "a42500d2999d6306d382c6394898fce15ddc4cac0ad39304db267d2731c67f32",
+        "updatedAt" : "2026-12-22T05:57:56.704Z"
+      },
+      {
+        "byteCount" : 757,
+        "createdAt" : "2026-12-22T05:57:56.712Z",
+        "id" : "804298A2-B210-4400-8F57-04A6665693B6",
+        "mimeType" : "image/jpeg",
+        "originalFilename" : "wip.jpg",
+        "originalRelativePath" : "Originals/804298A2-B210-4400-8F57-04A6665693B6.jpg",
+        "pixelHeight" : 10,
+        "pixelWidth" : 10,
+        "sha256" : "8020aa918e7e305d7b9708d8578b03d8f00c5b745f5a536516f52e731e700435",
+        "updatedAt" : "2026-12-22T05:57:56.712Z"
+      },
+      {
+        "byteCount" : 169,
+        "createdAt" : "2026-12-22T05:57:56.723Z",
+        "id" : "B19B36F6-1FB5-41E1-B89B-57CD5432B0CD",
+        "mimeType" : "image/png",
+        "originalFilename" : "seat.png",
+        "originalRelativePath" : "Originals/B19B36F6-1FB5-41E1-B89B-57CD5432B0CD.png",
+        "pixelHeight" : 7,
+        "pixelWidth" : 9,
+        "sha256" : "f2afa41ba8020169109356e2ab63d2eb2894f923d19e86e286f1cf89e12975aa",
+        "updatedAt" : "2026-12-22T05:57:56.723Z"
+      }
+    ],
+    "buildPhotos" : [
+      {
+        "assetId" : "804298A2-B210-4400-8F57-04A6665693B6",
+        "createdAt" : "2026-12-22T05:57:56.712Z",
+        "id" : "F1B32CD4-5EC5-48A9-9D62-EC1AC6CF5F03",
+        "notes" : "After the first coat.",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "stage" : "wip",
+        "takenAt" : "2026-12-22T05:57:56.712Z",
+        "updatedAt" : "2026-12-22T05:57:56.712Z"
+      }
+    ],
+    "buildPhotoTags" : [
+      {
+        "buildPhotoId" : "F1B32CD4-5EC5-48A9-9D62-EC1AC6CF5F03",
+        "createdAt" : "2026-12-22T05:57:56.714Z",
+        "id" : "A5D90224-8B68-4332-AE06-45C79E175E54",
+        "tagId" : "138D961E-0E6D-4E8E-A2AE-59BD9F4753B4",
+        "updatedAt" : "2026-12-22T05:57:56.714Z"
+      }
+    ],
+    "entrySheetItems" : [
+      {
+        "buildPhotoId" : "F1B32CD4-5EC5-48A9-9D62-EC1AC6CF5F03",
+        "caption" : "Cockpit before closing up",
+        "createdAt" : "2026-12-22T05:57:56.729Z",
+        "entrySheetId" : "E30A469E-B91A-43EE-9FA7-D2196CFFF8E0",
+        "id" : "3DF1B648-092C-4947-A79A-BB5456BD00A8",
+        "position" : 0,
+        "updatedAt" : "2026-12-22T05:57:56.729Z"
+      },
+      {
+        "caption" : "Seat colour is darker than the instructions say.",
+        "createdAt" : "2026-12-22T05:57:56.730Z",
+        "entrySheetId" : "E30A469E-B91A-43EE-9FA7-D2196CFFF8E0",
+        "id" : "7F04BE13-C1A4-40E4-AB97-7220FD3363FF",
+        "position" : 0,
+        "referenceId" : "28CCE4C9-14C6-4779-A4C1-7A640BBE294C",
+        "updatedAt" : "2026-12-22T05:57:56.730Z"
+      }
+    ],
+    "entrySheets" : [
+      {
+        "builtOutOfBox" : false,
+        "category" : "A12",
+        "createdAt" : "2026-12-22T05:57:56.727Z",
+        "entrantName" : "Sam Sample",
+        "entryClass" : "open",
+        "entryNumber" : "117",
+        "finishNotes" : "Acrylics, oil wash.",
+        "history" : "A made-up trainer.",
+        "id" : "E30A469E-B91A-43EE-9FA7-D2196CFFF8E0",
+        "mentionsInstructions" : true,
+        "modelName" : "Kestrel II, squadron 7",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "showsProjectPhoto" : false,
+        "updatedAt" : "2026-12-22T05:57:56.730Z",
+        "workDone" : ""
+      }
+    ],
+    "kits" : [
+      {
+        "brand" : "Example Kits",
+        "createdAt" : "2026-12-22T05:57:56.724Z",
+        "forSale" : true,
+        "id" : "DDEE016F-1056-42B1-B056-E0C731F773C8",
+        "link" : "https://example.com/kits/48-001",
+        "name" : "Kestrel II trainer",
+        "notes" : "Missing one decal sheet.",
+        "number" : "48-001",
+        "owned" : true,
+        "pictureAssetId" : "0F6C5E39-F255-4AC8-BB30-1A4F06B1B203",
+        "pricePaid" : "42.5",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "rating" : 4,
+        "salePrice" : "30",
+        "scale" : "1:48",
+        "status" : "wip",
+        "updatedAt" : "2026-12-22T05:57:56.727Z"
+      },
+      {
+        "brand" : "Example Kits",
+        "createdAt" : "2026-12-22T05:57:56.731Z",
+        "forSale" : false,
+        "id" : "9C1F130D-5A3B-4097-8FFB-268BF868B495",
+        "name" : "Kestrel I",
+        "number" : "72-001",
+        "owned" : true,
+        "scale" : "1:72",
+        "status" : "bnib",
+        "updatedAt" : "2026-12-22T05:57:56.731Z"
+      }
+    ],
+    "markups" : [
+      {
+        "color" : "red",
+        "createdAt" : "2026-12-22T05:57:56.705Z",
+        "height" : 0.20000000000000001,
+        "id" : "C23CB0AE-2C98-4ECD-A051-614A88A92C8C",
+        "kind" : "arrow",
+        "pageIndex" : 0,
+        "points" : [
+          0.40000000000000002,
+          0.40000000000000002,
+          0.59999999999999998,
+          0.59999999999999998
+        ],
+        "referenceId" : "28CCE4C9-14C6-4779-A4C1-7A640BBE294C",
+        "text" : "",
+        "updatedAt" : "2026-12-22T05:57:56.705Z",
+        "width" : 0.20000000000000001,
+        "x" : 0.40000000000000002,
+        "y" : 0.40000000000000002
+      },
+      {
+        "color" : "yellow",
+        "createdAt" : "2026-12-22T05:57:56.705Z",
+        "height" : 0.10000000000000001,
+        "id" : "D2200C26-576F-4800-BAC0-9175A285AD95",
+        "kind" : "note",
+        "pageIndex" : 0,
+        "points" : [
+
+        ],
+        "referenceId" : "28CCE4C9-14C6-4779-A4C1-7A640BBE294C",
+        "text" : "Ejection seat",
+        "updatedAt" : "2026-12-22T05:57:56.705Z",
+        "width" : 0.29999999999999999,
+        "x" : 0.10000000000000001,
+        "y" : 0.20000000000000001
+      },
+      {
+        "color" : "green",
+        "createdAt" : "2026-12-22T05:57:56.705Z",
+        "height" : 12,
+        "id" : "8B69C21D-A910-4971-ABB1-2775E364CD6E",
+        "kind" : "highlight",
+        "pageIndex" : 0,
+        "points" : [
+          20,
+          36,
+          120,
+          36
+        ],
+        "referenceId" : "0E4FCBE1-C7B6-4462-BCC1-0552FFA1FF23",
+        "text" : "",
+        "updatedAt" : "2026-12-22T05:57:56.705Z",
+        "width" : 100,
+        "x" : 20,
+        "y" : 30
+      },
+      {
+        "buildPhotoId" : "F1B32CD4-5EC5-48A9-9D62-EC1AC6CF5F03",
+        "color" : "orange",
+        "createdAt" : "2026-12-22T05:57:56.714Z",
+        "height" : 0.10000000000000001,
+        "id" : "72F6ED3B-8FA1-49EF-ABB9-DA44E96E4632",
+        "kind" : "note",
+        "pageIndex" : 0,
+        "points" : [
+
+        ],
+        "text" : "Fix seam",
+        "updatedAt" : "2026-12-22T05:57:56.714Z",
+        "width" : 0.20000000000000001,
+        "x" : 0.5,
+        "y" : 0.5
+      }
+    ],
+    "ownedPaints" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.714Z",
+        "id" : "F2D92089-4F13-4595-AF6C-E9CD5BA37F9E",
+        "paintId" : "F2DE47FD-CBAA-4F1F-9167-D30D366C0195",
+        "updatedAt" : "2026-12-22T05:57:56.714Z"
+      },
+      {
+        "createdAt" : "2026-12-22T05:57:56.731Z",
+        "id" : "78C3AF08-37D6-49FE-9C1A-9168A2F7C14D",
+        "paintId" : "96573FEA-B969-4FDA-B7CC-67B714D4DD3D",
+        "updatedAt" : "2026-12-22T05:57:56.731Z"
+      }
+    ],
+    "paintMixParts" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.718Z",
+        "id" : "2B76F8DB-6624-40C1-8C6F-3790AEB73C0B",
+        "mixId" : "C79F0D9C-1227-499C-844D-EA36047878B6",
+        "paintId" : "5E12AA81-4589-4945-976F-59762DBBC0D7",
+        "parts" : 3,
+        "position" : 0,
+        "updatedAt" : "2026-12-22T05:57:56.718Z"
+      },
+      {
+        "createdAt" : "2026-12-22T05:57:56.718Z",
+        "id" : "D9F67DCD-2640-49B5-809E-5142FBFEF1FA",
+        "mixId" : "C79F0D9C-1227-499C-844D-EA36047878B6",
+        "paintId" : "F2DE47FD-CBAA-4F1F-9167-D30D366C0195",
+        "parts" : 1,
+        "position" : 1,
+        "updatedAt" : "2026-12-22T05:57:56.718Z"
+      }
+    ],
+    "paints" : [
+      {
+        "brand" : "Example Paints",
+        "code" : "A-01",
+        "createdAt" : "2026-12-22T05:57:56.714Z",
+        "id" : "F2DE47FD-CBAA-4F1F-9167-D30D366C0195",
+        "identityKey" : "example paints|acrylic|a01",
+        "isMix" : false,
+        "match" : "closest",
+        "name" : "Flat Black",
+        "notes" : "Thin 1:1.",
+        "range" : "Acrylic",
+        "standardCode" : "37038",
+        "standardSystem" : "fs595",
+        "swatchHex" : "#1C1C1C",
+        "type" : "waterAcrylic",
+        "updatedAt" : "2026-12-22T05:57:56.714Z"
+      },
+      {
+        "brand" : "Example Paints",
+        "code" : "A-02",
+        "createdAt" : "2026-12-22T05:57:56.717Z",
+        "id" : "5E12AA81-4589-4945-976F-59762DBBC0D7",
+        "identityKey" : "example paints|acrylic|a02",
+        "isMix" : false,
+        "match" : "",
+        "name" : "Flat White",
+        "range" : "Acrylic",
+        "standardCode" : "",
+        "standardSystem" : "",
+        "type" : "",
+        "updatedAt" : "2026-12-22T05:57:56.717Z"
+      },
+      {
+        "brand" : "Custom",
+        "code" : "",
+        "createdAt" : "2026-12-22T05:57:56.717Z",
+        "id" : "C79F0D9C-1227-499C-844D-EA36047878B6",
+        "identityKey" : "mix|custom|light grey",
+        "isMix" : true,
+        "match" : "",
+        "name" : "Light Grey",
+        "range" : "",
+        "standardCode" : "",
+        "standardSystem" : "",
+        "type" : "",
+        "updatedAt" : "2026-12-22T05:57:56.717Z"
+      },
+      {
+        "brand" : "Example Paints",
+        "code" : "L-10",
+        "createdAt" : "2026-12-22T05:57:56.731Z",
+        "id" : "96573FEA-B969-4FDA-B7CC-67B714D4DD3D",
+        "identityKey" : "example paints|lacquer|l10",
+        "isMix" : false,
+        "match" : "",
+        "name" : "Gloss Red",
+        "range" : "Lacquer",
+        "standardCode" : "",
+        "standardSystem" : "",
+        "type" : "lacquer",
+        "updatedAt" : "2026-12-22T05:57:56.731Z"
+      }
+    ],
+    "projectPaints" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.719Z",
+        "id" : "31DD2F42-7BA0-4C9B-B3A7-9A606F539A3E",
+        "paintId" : "F2DE47FD-CBAA-4F1F-9167-D30D366C0195",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "standardSystem" : "",
+        "updatedAt" : "2026-12-22T05:57:56.719Z"
+      },
+      {
+        "createdAt" : "2026-12-22T05:57:56.719Z",
+        "id" : "540A20DB-0DE7-4570-93FF-B997C0C8B3B7",
+        "paintId" : "C79F0D9C-1227-499C-844D-EA36047878B6",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "standardSystem" : "",
+        "updatedAt" : "2026-12-22T05:57:56.719Z"
+      },
+      {
+        "createdAt" : "2026-12-22T05:57:56.721Z",
+        "id" : "B284A020-6D3C-45CC-BE3E-4C43366F82B3",
+        "notes" : "Check against the box art.",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "standard" : "36270",
+        "standardSystem" : "fs595",
+        "updatedAt" : "2026-12-22T05:57:56.721Z",
+        "usedFor" : "Upper surfaces"
+      }
+    ],
+    "projects" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.679Z",
+        "favorite" : true,
+        "id" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "markingsScheme" : "Grey camouflage, squadron 7",
+        "name" : "Sample Jet — “Kestrel” Ⅱ",
+        "notes" : "Made-up sample data for the format fixtures.\nSecond line: café, naïve, 日本語.",
+        "projectPhotoId" : "F1B32CD4-5EC5-48A9-9D62-EC1AC6CF5F03",
+        "status" : "inProgress",
+        "subject" : "Single-seat trainer, 1:48",
+        "updatedAt" : "2026-12-22T05:57:56.731Z"
+      }
+    ],
+    "references" : [
+      {
+        "assetId" : "077A754E-0609-41E3-BC51-79351A51FE9A",
+        "capturedAt" : "2026-12-22T05:57:56.691Z",
+        "createdAt" : "2026-12-22T05:57:56.691Z",
+        "id" : "28CCE4C9-14C6-4779-A4C1-7A640BBE294C",
+        "kind" : "image",
+        "note" : "Seat colour is darker than the instructions say.",
+        "originalResourceUrl" : "https://example.com/cockpit.png",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "sourcePageUrl" : "https://example.com/gallery",
+        "title" : "Cockpit",
+        "updatedAt" : "2026-12-22T05:57:56.691Z"
+      },
+      {
+        "assetId" : "2C3C0345-3B95-4309-93BC-4A5E86800E9F",
+        "capturedAt" : "2026-12-22T05:57:56.704Z",
+        "createdAt" : "2026-12-22T05:57:56.704Z",
+        "id" : "0E4FCBE1-C7B6-4462-BCC1-0552FFA1FF23",
+        "kind" : "pdf",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "updatedAt" : "2026-12-22T05:57:56.704Z"
+      },
+      {
+        "capturedAt" : "2026-12-22T05:57:56.705Z",
+        "createdAt" : "2026-12-22T05:57:56.705Z",
+        "id" : "00A6FFCA-5230-4539-BFDD-B3BBFEF622C1",
+        "kind" : "webpage",
+        "linkDescription" : "Masking the canopy and painting the frame.",
+        "linkPreviewFetchedAt" : "2026-12-22T05:57:56.705Z",
+        "linkSiteName" : "Example Models",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "sourcePageUrl" : "https://example.com/build-log/3",
+        "title" : "Build log, part 3",
+        "updatedAt" : "2026-12-22T05:57:56.705Z"
+      },
+      {
+        "capturedAt" : "2026-12-22T05:57:56.705Z",
+        "createdAt" : "2026-12-22T05:57:56.705Z",
+        "id" : "549BF98C-7F52-43FA-B82D-C629F620053D",
+        "kind" : "videoLink",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "sourcePageUrl" : "https://www.youtube.com/watch?v=aaaaaaaaaaa",
+        "title" : "Weathering with oils",
+        "updatedAt" : "2026-12-22T05:57:56.705Z",
+        "videoChannel" : "Example Channel",
+        "videoChannelUrl" : "https://www.youtube.com/@example",
+        "videoDescription" : "Dot filtering, streaking and pin washes.",
+        "videoDurationSeconds" : 612.5,
+        "videoInfoFetchedAt" : "2026-12-22T05:57:56.706Z",
+        "videoPublishedAt" : "2025-03-14T09:26:53.000Z"
+      },
+      {
+        "capturedAt" : "2026-12-22T05:57:56.707Z",
+        "createdAt" : "2026-12-22T05:57:56.707Z",
+        "id" : "6351FB01-F33E-4CA2-A891-1B46BCD9701D",
+        "kind" : "textSnippet",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "sourcePageUrl" : "https://example.com/forum/42",
+        "text" : "Gloss before decals.",
+        "title" : "Forum tip",
+        "updatedAt" : "2026-12-22T05:57:56.707Z"
+      },
+      {
+        "capturedAt" : "2026-12-22T05:57:56.707Z",
+        "createdAt" : "2026-12-22T05:57:56.707Z",
+        "id" : "CAED29C1-0972-420E-BC96-C08E51FFD60C",
+        "kind" : "note",
+        "projectId" : "F1D7F1B5-B455-43C3-AE71-B30BDC8EDED1",
+        "text" : "Prime, pre-shade, then mottle.",
+        "title" : "Plan",
+        "updatedAt" : "2026-12-22T05:57:56.707Z"
+      }
+    ],
+    "referenceTags" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.693Z",
+        "id" : "F08D5387-35C9-4311-A8C6-153559DEC401",
+        "referenceId" : "28CCE4C9-14C6-4779-A4C1-7A640BBE294C",
+        "tagId" : "DE1C6426-375A-475F-B5E4-8A0E11DBCFB9",
+        "updatedAt" : "2026-12-22T05:57:56.693Z"
+      }
+    ],
+    "tags" : [
+      {
+        "color" : "blue",
+        "createdAt" : "2026-12-22T05:57:56.693Z",
+        "id" : "DE1C6426-375A-475F-B5E4-8A0E11DBCFB9",
+        "name" : "Cockpit",
+        "normalizedName" : "cockpit",
+        "updatedAt" : "2026-12-22T05:57:56.713Z"
+      },
+      {
+        "createdAt" : "2026-12-22T05:57:56.714Z",
+        "id" : "138D961E-0E6D-4E8E-A2AE-59BD9F4753B4",
+        "name" : "Progress",
+        "normalizedName" : "progress",
+        "updatedAt" : "2026-12-22T05:57:56.714Z"
+      }
+    ],
+    "videoMoments" : [
+      {
+        "createdAt" : "2026-12-22T05:57:56.706Z",
+        "id" : "4B4D878F-EB0F-4B48-9881-34E1C6CC688D",
+        "note" : "Use less thinner.",
+        "offsetSeconds" : 95.25,
+        "referenceId" : "549BF98C-7F52-43FA-B82D-C629F620053D",
+        "title" : "Oil dots",
+        "updatedAt" : "2026-12-22T05:57:56.706Z"
+      }
+    ]
+  },
+  "schemaVersion" : "9.0.0"
+}

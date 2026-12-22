@@ -38,8 +38,9 @@ kept as `""`, and optional fields left out when empty.
 1. Open each set's project file, check its records against
    `project.expected.json`, and import it into an empty library.
 2. Check each set's backup: every file matches the manifest, and its records
-   match `backup.expected.json`. Once an app can restore format 2 backups,
-   it restores it into an empty library instead.
+   match `backup.expected.json`. The Windows app, which backs up in format 2,
+   restores it into an empty library instead. The Mac only checks it: it
+   backs up in format 1.
 3. For the current schema only: import the project file, export the project
    again and check that the records and files are the same. Only the
    manifest's `createdAt`, `appVersion` and `platform` may differ.

@@ -142,6 +142,8 @@ public static class ProjectImporter
             var oldProjectId = project.Id;
             project.Id = NewId(project.Id);
             if (keepBoth) project.Name = $"{project.Name} Copy";
+            // A file never makes a favourite; replacing a project keeps whether it was one.
+            project.Favorite = replaced?.IsFavorite == true ? true : null;
             added.Projects.Add(project);
 
             var references = new Dictionary<string, string>(Ids.Comparer);

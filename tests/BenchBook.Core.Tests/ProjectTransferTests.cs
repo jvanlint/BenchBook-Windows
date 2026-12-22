@@ -76,6 +76,78 @@ public class ProjectTransferTests
         Assert.False(Directory.EnumerateFileSystemEntries(ProjectFile.StagingFolder(to.Location)).Any());
     }
 
+    /// <summary>A favourite is personal: the file leaves it out, an import isn't one, and replacing a favourite keeps it one (#32, Mac #106).</summary>
+    [Fact]
+    public void FavouritesStayInTheirOwnLibrary()
+    {
+        using var from = new TestLibrary();
+        var sample = Sample.Install(from);
+        using (var store = from.OpenStore())
+        {
+            var project = store.Project(sample.Projects[0].Id)!;
+            ProjectService.SetFavorite(store, project, true);
+            Assert.True(store.Project(project.Id)!.IsFavorite);
+            // Favouriting isn't work on the build.
+            Assert.Equal(Sample.Date, store.Project(project.Id)!.UpdatedAt);
+        }
+        var path = Export(from, sample, personal: true);
+        using (var zip = ZipFile.OpenRead(path))
+        using (var reader = new StreamReader(zip.GetEntry("library.json")!.Open()))
+            Assert.DoesNotContain("favorite", reader.ReadToEnd());
+        // Exporting doesn't change the library's own.
+        Assert.True(Read(from).Projects[0].IsFavorite);
+
+        using var to = new TestLibrary();
+        Import(to, path);
+        Assert.False(Read(to).Projects[0].IsFavorite);
+
+        Import(from, path, ProjectImportMode.Replace);
+        Assert.True(Assert.Single(Read(from).Projects).IsFavorite);
+
+        var copy = Import(from, path, ProjectImportMode.KeepBoth);
+        Assert.False(Read(from).Projects.Single(p => p.Id == copy.ProjectId).IsFavorite);
+    }
+
+    [Fact]
+    public void EditingAnOlderCopyOfTheProjectKeepsItAFavourite()
+    {
+        using var library = new TestLibrary();
+        using var store = library.OpenStore();
+        var project = ProjectService.Create(store, new ProjectDraft { Name = "F-16C" });
+        ProjectService.SetFavorite(store, store.Project(project.Id)!, true);
+
+        // The page's copy was read before it became a favourite.
+        Assert.False(project.IsFavorite);
+        ProjectService.Update(store, project, ProjectDraft.From(project) with { Name = "F-16CJ" });
+
+        var saved = store.Project(project.Id)!;
+        Assert.Equal("F-16CJ", saved.Name);
+        Assert.True(saved.IsFavorite);
+    }
+
+    [Fact]
+    public void ABackupKeepsFavourites()
+    {
+        using var from = new TestLibrary();
+        var sample = Sample.Install(from);
+        using (var store = from.OpenStore())
+            ProjectService.SetFavorite(store, store.Project(sample.Projects[0].Id)!, true);
+        var backup = Path.Combine(from.Root, "favourites.benchbookbackup");
+        using (var store = from.OpenStore())
+            BackupWriter.BackUp(store, from.Location, backup, "1.7.6");
+
+        using var to = new TestLibrary();
+        var prepared = LibraryRestore.Prepare(backup, to.Location);
+        LibraryRestore.Schedule(to.Location, prepared.Manifest, processId: 0);
+        Assert.IsType<RestoreOutcome.Restored>(LibraryRestore.FinishPending(to.Location, _ => true));
+        Assert.True(Read(to).Projects[0].IsFavorite);
+
+        // Taking it out stores nothing, as the Mac writes only true.
+        using (var store = to.OpenStore())
+            ProjectService.SetFavorite(store, store.Project(sample.Projects[0].Id)!, false);
+        Assert.Null(Read(to).Projects[0].Favorite);
+    }
+
     [Fact]
     public void PricesAndOwnershipAreLeftOutUnlessAsked()
     {

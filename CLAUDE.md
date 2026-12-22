@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #106, favourites, isn't brought across yet:
+Windows project, not there). As of Mac `926b5b2` (after 1.7.5), everything is brought across:
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -221,6 +221,17 @@ Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #106, favour
   result for a saved playlist link says how to add its videos
   (`CaptureResult.PlaylistLinkMessage`). Not tried against YouTube's live
   page from here.
+- **Done:** favourite projects, schema 9.0.0 (#32, Mac #106; migration step
+  6, `projects.favorite`, null unless true, as the Mac writes it). Add to
+  Favourites / Remove from Favourites is in a project's right-click menu, as
+  windows-app.md says (not the project page's ••• menu). With a favourite,
+  the sidebar starts with a Favourites header (like Library's) and their
+  rows; the Projects title, filter and + then move from the pane header into
+  the list, in a row that can't be selected. `LibraryStore.SetProjectFavorite`
+  changes only that column, so the date stays. `ProjectService.Update` keeps
+  the store's favourite, as the page's copy of a project may be older.
+  Project files leave it out; an import isn't one, Replace keeps the
+  replaced project's. The 9.0.0 fixtures are in the tests.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

@@ -4,7 +4,7 @@ namespace BenchBook.Core.Model;
 public sealed class LibrarySnapshot
 {
     /// <summary>The data model version this app reads and writes (library-format.md, "Compatibility").</summary>
-    public const string CurrentSchemaVersion = "8.0.0";
+    public const string CurrentSchemaVersion = "9.0.0";
 
     public string SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<Project> Projects { get; set; } = [];

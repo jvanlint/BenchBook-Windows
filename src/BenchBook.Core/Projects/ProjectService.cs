@@ -94,6 +94,8 @@ public static class ProjectService
         if (Tidy(draft) == Tidy(ProjectDraft.From(project))) return project;
         var statusChanged = Tidy(draft).Status != Tidy(ProjectDraft.From(project)).Status;
         Apply(draft, project);
+        // The editor doesn't change whether it's a favourite, and this copy may be older than the store's.
+        project.Favorite = store.Project(project.Id)?.Favorite;
         var now = IsoDate.Now();
         project.UpdatedAt = now;
         // In Progress makes the project's BNIB and Opened kits WIP; Completed makes them Built.
@@ -114,6 +116,18 @@ public static class ProjectService
         else if (kits.Count > 1) parts.Add($"{kits.Count:N0} kits");
         parts.Add(project.Subject);
         return string.Join(" · ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim()));
+    }
+
+    /// <summary>
+    /// Adds the project to Favourites, or takes it out. A favourite is the
+    /// user's own marker, not work on the build, so its last-updated date stays
+    /// as it was (behaviour.md, "When a project was last updated").
+    /// </summary>
+    public static void SetFavorite(LibraryStore store, Project project, bool favorite)
+    {
+        if (project.IsFavorite == favorite) return;
+        if (!store.SetProjectFavorite(project.Id, favorite)) throw new ProjectException("This project no longer exists.");
+        project.Favorite = favorite ? true : null;
     }
 
     public static Project SetStatus(LibraryStore store, Project project, string status) =>

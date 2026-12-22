@@ -318,6 +318,12 @@ internal static class Migrations
         CREATE INDEX entry_sheet_items_build_photo ON entry_sheet_items(buildPhotoId);
         CREATE INDEX entry_sheet_items_reference ON entry_sheet_items(referenceId);
         """),
+
+        // 6: library schema 9.0.0. Favourite projects (#32, BenchBook#106).
+        // Null means not a favourite.
+        new("9.0.0", """
+        ALTER TABLE projects ADD COLUMN favorite INTEGER;
+        """),
     ];
 
     public static int Latest => Steps.Count;

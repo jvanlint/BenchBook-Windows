@@ -130,22 +130,42 @@ public sealed partial class MainWindow : Window
         _projects = _services.WithStore(s => s.Projects());
         _kits = Words.KitsByProject(_services);
         _projects = BenchBook.Core.Projects.ProjectSort.Sorted(_projects, _services.Settings.ProjectSort);
-        var visible = _projects.Where(p => StatusFilter is null || (p.Status ?? ProjectStatus.Researching) == StatusFilter).ToList();
+        // Favourites have their own section, whatever the status filter, and aren't listed again under Projects (#32).
+        var favourites = _projects.Where(p => p.IsFavorite).ToList();
+        var visible = _projects.Where(p => !p.IsFavorite && (StatusFilter is null || (p.Status ?? ProjectStatus.Researching) == StatusFilter)).ToList();
 
         _rebuilding = true;
         Navigation.MenuItems.Clear();
         _rowPhotos.Clear();
-        // A NavigationViewItemHeader shows only text, so the title and its buttons sit in the pane's header row.
-        Navigation.PaneHeader = ProjectsHeader();
 
         NavigationViewItem? selected = null;
-        foreach (var project in visible)
+        void AddProjects(IEnumerable<Project> projects)
         {
-            var item = ProjectItem(project);
-            if (select is not null && Ids.Comparer.Equals(project.Id, select)) selected = item;
-            Navigation.MenuItems.Add(item);
+            foreach (var project in projects)
+            {
+                var item = ProjectItem(project);
+                if (select is not null && Ids.Comparer.Equals(project.Id, select)) selected = item;
+                Navigation.MenuItems.Add(item);
+            }
         }
-        if (visible.Count == 0 && _projects.Count > 0 && StatusFilter is not null)
+
+        if (favourites.Count == 0)
+        {
+            // A NavigationViewItemHeader shows only text, so the title and its buttons sit in the pane's header row.
+            Navigation.PaneHeader = ProjectsHeader();
+        }
+        else
+        {
+            // Favourites come first, so the Projects title and its buttons go in the list, below them.
+            Navigation.PaneHeader = null;
+            Navigation.MenuItems.Add(new NavigationViewItemHeader { Content = "Favourites" });
+            AddProjects(favourites);
+            Navigation.MenuItems.Add(HeaderItem(ProjectsHeader()));
+        }
+        AddProjects(visible);
+        // Only when no project has the status: favourites with it are under Favourites.
+        if (visible.Count == 0 && _projects.Count > 0 && StatusFilter is not null
+            && !_projects.Any(p => (p.Status ?? ProjectStatus.Researching) == StatusFilter))
             Navigation.MenuItems.Add(NoMatchingProjects());
 
         Navigation.MenuItems.Add(new NavigationViewItemHeader { Content = "Library" });
@@ -421,6 +441,14 @@ public sealed partial class MainWindow : Window
             statusMenu.Items.Add(choice);
         }
         menu.Items.Add(statusMenu);
+        var favourite = new MenuFlyoutItem
+        {
+            Text = project.IsFavorite ? "Remove from Favourites" : "Add to Favourites",
+            Icon = new FontIcon { Glyph = project.IsFavorite ? "\uE8D9" : "\uE734" },
+        };
+        favourite.Click += async (_, _) => await SetFavorite(project, !project.IsFavorite);
+        menu.Items.Add(favourite);
+        menu.Items.Add(new MenuFlyoutSeparator());
         var entrySheet = new MenuFlyoutItem { Text = "Entry Sheet…", Icon = new FontIcon { Glyph = "\uE8A5" } };
         entrySheet.Click += (_, _) => Viewers.EntrySheetWindow.Show(_services, project.Id);
         menu.Items.Add(entrySheet);
@@ -432,6 +460,16 @@ public sealed partial class MainWindow : Window
         delete.Click += async (_, _) => await DeleteProject(project);
         menu.Items.Add(delete);
         item.ContextFlyout = menu;
+        return item;
+    }
+
+    /// <summary>A row in the list that holds a header with buttons. It can't be selected, and doesn't light up under the pointer.</summary>
+    private static NavigationViewItem HeaderItem(FrameworkElement header)
+    {
+        var item = new NavigationViewItem { Content = header, SelectsOnInvoked = false, IsTabStop = false, Margin = new Thickness(0, 8, 0, 0) };
+        var clear = new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        foreach (var key in new[] { "NavigationViewItemBackgroundPointerOver", "NavigationViewItemBackgroundPressed" })
+            item.Resources[key] = clear;
         return item;
     }
 
@@ -799,9 +837,17 @@ public sealed partial class MainWindow : Window
     private void ReorderProjects()
     {
         if (_services.Settings.ProjectSort != BenchBook.Core.Projects.ProjectSort.LastUpdated) return;
-        var items = Navigation.MenuItems.OfType<NavigationViewItem>().Where(i => i.Tag is Project).ToList();
-        if (items.Count < 2) return;
+        var all = Navigation.MenuItems.OfType<NavigationViewItem>().Where(i => i.Tag is Project).ToList();
+        if (all.Count < 2) return;
         var fresh = _services.WithStore(s => s.Projects()).ToDictionary(p => p.Id, Ids.Comparer);
+        // Favourites and the rest are sorted each in their own section.
+        foreach (var section in all.GroupBy(i => ((Project)i.Tag).IsFavorite))
+            ReorderSection(section.ToList(), fresh);
+    }
+
+    private void ReorderSection(List<NavigationViewItem> items, Dictionary<string, Project> fresh)
+    {
+        if (items.Count < 2) return;
         var dates = items.ToDictionary(i => i, i => fresh.TryGetValue(((Project)i.Tag).Id, out var p) ? p.UpdatedAt : ((Project)i.Tag).UpdatedAt);
         var sorted = items.OrderByDescending(i => dates[i]).ThenBy(i => ((Project)i.Tag).Name, NaturalComparer.Instance).ToList();
         if (sorted.SequenceEqual(items)) return;
@@ -937,6 +983,23 @@ public sealed partial class MainWindow : Window
             BuildSidebar(saved.Id);
             if (wasShown)
                 ContentFrame.Navigate(typeof(ProjectPage), new ProjectPageArgs(_services, saved, EditProject, DeleteProject, ExportProject), new SuppressNavigationTransitionInfo());
+        }
+        catch (Exception error) when (error is ProjectException or SqliteException)
+        {
+            await ShowMessage("Couldn't Save Project", error.Message);
+        }
+    }
+
+    /// <summary>Adds the project to Favourites or takes it out. Its row moves, and stays selected if it was.</summary>
+    private async Task SetFavorite(Project project, bool favorite)
+    {
+        try
+        {
+            _services.WithStore(s => { ProjectService.SetFavorite(s, project, favorite); return 0; });
+            // Whatever was shown stays: a project, or Kits, Paints and the rest.
+            var current = (Navigation.SelectedItem as NavigationViewItem)?.Tag;
+            BuildSidebar((current as Project)?.Id);
+            if (current is string page) SelectLibraryItem(page);
         }
         catch (Exception error) when (error is ProjectException or SqliteException)
         {

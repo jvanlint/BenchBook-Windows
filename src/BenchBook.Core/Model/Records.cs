@@ -51,6 +51,15 @@ public sealed class Project : LibraryRecord
     public string? Status { get; set; }
     /// <summary>A build photo shown in the header. One that no longer exists shows none. Schema 2.</summary>
     public string? ProjectPhotoId { get; set; }
+    /// <summary>
+    /// In the sidebar's Favourites. Schema 9, in backups only: project files
+    /// leave it out, as a favourite is personal. Missing means false.
+    /// </summary>
+    public bool? Favorite { get; set; }
+
+    /// <summary>True for a favourite.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool IsFavorite => Favorite == true;
 
     internal override void Tidy()
     {
@@ -59,6 +68,8 @@ public sealed class Project : LibraryRecord
         Notes = Optional(Notes);
         Status = Optional(Status);
         ProjectPhotoId = TidyId(Optional(ProjectPhotoId));
+        // Written only when true, as the Mac writes it.
+        Favorite = Favorite == true ? true : null;
     }
 }
 
