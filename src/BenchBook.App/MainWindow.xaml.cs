@@ -213,19 +213,23 @@ public sealed partial class MainWindow : Window
             sortBy.Items.Add(option);
         }
         menu.Items.Add(sortBy);
-        menu.Items.Add(new MenuFlyoutSeparator());
-        var import = new MenuFlyoutItem { Text = "Import Project…", Icon = new FontIcon { Glyph = "\uE8B5" } };
-        import.Click += async (_, _) => await ImportProject();
-        menu.Items.Add(import);
-        var filter = SmallButton(StatusFilter is null ? "\uE71C" : "\uE16E", "Show projects by status, sort them, or import one");
+        var filter = SmallButton(StatusFilter is null ? "\uE71C" : "\uE16E", "Show projects by status, or sort them");
         AutomationName(filter, "Filter Projects by Status");
         filter.Flyout = menu;
         Grid.SetColumn(filter, 1);
         grid.Children.Add(filter);
 
-        var add = SmallButton("\uE710", "New Project (Ctrl+N)");
-        AutomationName(add, "New Project");
-        add.Click += async (_, _) => await NewProject();
+        // Adding a project: a new one, or one exported from BenchBook on a Mac or a PC.
+        var addMenu = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.BottomEdgeAlignedRight };
+        var newProject = new MenuFlyoutItem { Text = "New Project", Icon = new FontIcon { Glyph = "\uE710" }, KeyboardAcceleratorTextOverride = "Ctrl+N" };
+        newProject.Click += async (_, _) => await NewProject();
+        addMenu.Items.Add(newProject);
+        var import = new MenuFlyoutItem { Text = "Import Project…", Icon = new FontIcon { Glyph = "\uE8B5" } };
+        import.Click += async (_, _) => await ImportProject();
+        addMenu.Items.Add(import);
+        var add = SmallButton("\uE710", "New Project (Ctrl+N) or Import Project");
+        AutomationName(add, "Add Project");
+        add.Flyout = addMenu;
         Grid.SetColumn(add, 2);
         grid.Children.Add(add);
         return grid;
@@ -823,9 +827,10 @@ public sealed partial class MainWindow : Window
         else if (_services.WithStore(s => s.Holdings()).IsEmpty)
             message = new Placeholder("Get Started",
                 "Start a project for a build you're researching, or begin with the kits in your stash or the paints on your rack.",
-                Actions: [("New Project", () => _ = NewProject()), ("Add Kits", () => SelectLibraryItem("kits")), ("Add Paints", () => SelectLibraryItem("paints"))]);
+                Actions: [("New Project", () => _ = NewProject()), ("Import Project", () => _ = ImportProject()), ("Add Kits", () => SelectLibraryItem("kits")), ("Add Paints", () => SelectLibraryItem("paints"))]);
         else
-            message = new Placeholder("No Projects", "Create a project for each build to keep its references, paint and aftermarket parts together.", "Choose + beside Projects, or press Ctrl+N.");
+            message = new Placeholder("No Projects", "Create a project for each build to keep its references, paint and aftermarket parts together.", "Choose + beside Projects, or press Ctrl+N.",
+                Actions: [("New Project", () => _ = NewProject()), ("Import Project", () => _ = ImportProject())]);
         ContentFrame.Navigate(typeof(PlaceholderPage), message, new SuppressNavigationTransitionInfo());
     }
 

@@ -182,8 +182,9 @@ Windows project, not there). As of Mac `3df0e35` (after 1.7.4). Mac #102, YouTub
 - **Done:** project export and import (#12, `Backup\ProjectFile.cs`,
   `Backup\ProjectImporter.cs`, `Views\ProjectTransfer.cs`). Export Project…
   is in a project's right-click menu and the project page's ••• menu; Import
-  Project… is in the Projects menu (the filter button), as Windows has no File
-  menu. Every entry is stored, and manifest.json goes last, so each file is
+  Project… is in the + menu beside Projects, with New Project, and on the
+  Get Started and No Projects screens, as Windows has no File menu (#29; it
+  was in the filter menu until then). Every entry is stored, and manifest.json goes last, so each file is
   hashed as it's copied (the Mac writes it first; readers don't mind). Shared
   ZIP checks are in `Backup\ZipChecks.cs`. Restoring a project file as a
   backup is refused. Not tried yet with a file made on a Mac.
