@@ -69,7 +69,7 @@ internal static class ProjectTransfer
             Title = "Project Exported",
             Content = new TextBlock
             {
-                Text = $"“{project.Name}” is saved in “{Path.GetFileName(destination)}”. BenchBook on a Mac or a Windows PC can import it with File › Import Project….",
+                Text = $"“{project.Name}” is saved in “{Path.GetFileName(destination)}”. BenchBook on a Mac can import it with File › Import Project…, and BenchBook on a Windows PC with Import Project… on the + beside Projects.",
                 TextWrapping = TextWrapping.Wrap,
             },
             PrimaryButtonText = "Show in Explorer",
