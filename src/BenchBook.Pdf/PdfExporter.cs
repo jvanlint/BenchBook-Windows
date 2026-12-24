@@ -178,14 +178,17 @@ public static class PdfExporter
     }
 
     /// <summary>A circle as four Bézier curves.</summary>
-    internal static IntPtr Circle(double cx, double cy, double r)
+    internal static IntPtr Circle(double cx, double cy, double r) => Ellipse(cx, cy, r, r);
+
+    /// <summary>An ellipse about a centre, as four Bézier curves.</summary>
+    internal static IntPtr Ellipse(double cx, double cy, double rx, double ry)
     {
         const double k = 0.5522847498;
-        var path = Pdfium.FPDFPageObj_CreateNewPath((float)(cx + r), (float)cy);
-        Pdfium.FPDFPath_BezierTo(path, (float)(cx + r), (float)(cy + r * k), (float)(cx + r * k), (float)(cy + r), (float)cx, (float)(cy + r));
-        Pdfium.FPDFPath_BezierTo(path, (float)(cx - r * k), (float)(cy + r), (float)(cx - r), (float)(cy + r * k), (float)(cx - r), (float)cy);
-        Pdfium.FPDFPath_BezierTo(path, (float)(cx - r), (float)(cy - r * k), (float)(cx - r * k), (float)(cy - r), (float)cx, (float)(cy - r));
-        Pdfium.FPDFPath_BezierTo(path, (float)(cx + r * k), (float)(cy - r), (float)(cx + r), (float)(cy - r * k), (float)(cx + r), (float)cy);
+        var path = Pdfium.FPDFPageObj_CreateNewPath((float)(cx + rx), (float)cy);
+        Pdfium.FPDFPath_BezierTo(path, (float)(cx + rx), (float)(cy + ry * k), (float)(cx + rx * k), (float)(cy + ry), (float)cx, (float)(cy + ry));
+        Pdfium.FPDFPath_BezierTo(path, (float)(cx - rx * k), (float)(cy + ry), (float)(cx - rx), (float)(cy + ry * k), (float)(cx - rx), (float)cy);
+        Pdfium.FPDFPath_BezierTo(path, (float)(cx - rx), (float)(cy - ry * k), (float)(cx - rx * k), (float)(cy - ry), (float)cx, (float)(cy - ry));
+        Pdfium.FPDFPath_BezierTo(path, (float)(cx + rx * k), (float)(cy - ry), (float)(cx + rx), (float)(cy - ry * k), (float)(cx + rx), (float)cy);
         Pdfium.FPDFPath_Close(path);
         return path;
     }

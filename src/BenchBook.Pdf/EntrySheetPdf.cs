@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
 using BenchBook.Core.EntrySheets;
+using BenchBook.Core.Markups;
 
 namespace BenchBook.Pdf;
 
@@ -372,19 +373,32 @@ public static class EntrySheetPdf
         return true;
     }
 
-    /// <summary>A numbered box, as the image viewer shows it: a dark edge under a yellow line, and a yellow badge at its top-left corner.</summary>
+    /// <summary>
+    /// A numbered box or oval, as the image viewer shows it: a dark edge under a
+    /// yellow line, and a yellow badge at a box's top-left corner, or centred on
+    /// an oval's outline there.
+    /// </summary>
     private static void NoteBox(IntPtr doc, IntPtr page, IntPtr bold, EntrySheetContent.Note note, ImageBlock image, double pageHeight, MeasureFace measure)
     {
         var left = image.X + note.X * image.Width;
         var top = pageHeight - (image.Y + note.Y * image.Height);
         var (w, h) = (note.Width * image.Width, note.Height * image.Height);
+        var oval = note.Shape == NoteShape.Oval;
         foreach (var (r, g, b, a, lineWidth) in new[] { (0u, 0u, 0u, 115u, 3f), (255u, 204u, 0u, 255u, 1.5f) })
         {
-            var box = Pdfium.FPDFPageObj_CreateNewPath((float)left, (float)(top - h));
-            Pdfium.FPDFPath_LineTo(box, (float)(left + w), (float)(top - h));
-            Pdfium.FPDFPath_LineTo(box, (float)(left + w), (float)top);
-            Pdfium.FPDFPath_LineTo(box, (float)left, (float)top);
-            Pdfium.FPDFPath_Close(box);
+            IntPtr box;
+            if (oval)
+            {
+                box = PdfExporter.Ellipse(left + w / 2, top - h / 2, w / 2, h / 2);
+            }
+            else
+            {
+                box = Pdfium.FPDFPageObj_CreateNewPath((float)left, (float)(top - h));
+                Pdfium.FPDFPath_LineTo(box, (float)(left + w), (float)(top - h));
+                Pdfium.FPDFPath_LineTo(box, (float)(left + w), (float)top);
+                Pdfium.FPDFPath_LineTo(box, (float)left, (float)top);
+                Pdfium.FPDFPath_Close(box);
+            }
             Pdfium.FPDFPageObj_SetStrokeColor(box, r, g, b, a);
             Pdfium.FPDFPageObj_SetStrokeWidth(box, lineWidth);
             Pdfium.FPDFPath_SetDrawMode(box, Pdfium.FillNone, true);
@@ -392,7 +406,9 @@ public static class EntrySheetPdf
         }
 
         const double diameter = 14;
-        var (cx, cy) = (left + diameter / 6, top - diameter / 6);
+        // The anchor is measured from the top left; PDF space is bottom-up.
+        var (ax, ay) = NoteGeometry.BadgeAnchor(new PixelRect(0, 0, w, h), note.Shape);
+        var (cx, cy) = oval ? (left + ax, top - ay) : (left + diameter / 6, top - diameter / 6);
         var badge = PdfExporter.Circle(cx, cy, diameter / 2);
         Pdfium.FPDFPageObj_SetFillColor(badge, 255, 204, 0, 255);
         Pdfium.FPDFPath_SetDrawMode(badge, Pdfium.FillWinding, false);

@@ -1,4 +1,5 @@
 using BenchBook.Core.EntrySheets;
+using BenchBook.Core.Markups;
 using static BenchBook.Pdf.EntrySheetPdf;
 
 namespace BenchBook.Pdf.Tests;
@@ -164,5 +165,18 @@ public class EntrySheetPdfTests
         Assert.Contains(pdf.Find("Seam filled"), m => m.Page == 1);
         Assert.Contains(pdf.Find("Page 2 of 2"), m => m.Page == 1);
         Assert.Contains(pdf.Find("Page 1 of 2"), m => m.Page == 0);
+    }
+
+    [Fact]
+    public void AnOvalNoteIsDrawnWithTheRest()
+    {
+        var content = Content(c => c with
+        {
+            BuildPhotos = [new(Jpeg, "Cockpit", [new(0.1, 0.1, 0.5, 0.5, 1, "Seam filled"), new(0.5, 0.2, 0.3, 0.6, 2, "Gauge faces", NoteShape.Oval)])],
+        });
+        var data = Make(content, A4.Width, A4.Height, Fonts(), Measure, Load);
+        using var pdf = PdfDocument.Open(data);
+        Assert.Equal(2, pdf.Pages.Count);
+        Assert.Contains(pdf.Find("Gauge faces"), m => m.Page == 1);
     }
 }

@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `e7fd923` (after 1.7.5), everything is brought across:
+Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought across except reading schema 10.0.0 files (below):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -243,6 +243,22 @@ Windows project, not there). As of Mac `e7fd923` (after 1.7.5), everything is br
   project's. The count rows above the tables are gone; Aftermarket now
   counts only Considering and Ordered, as the Mac does. The Paints to Buy tip
   points at "to buy" in the bar.
+- **Done:** ovals on images and build photos (#34, Mac #108;
+  `NoteShape` and `NoteShapes` in `Core\Markups\ImageNotes.cs`,
+  `Viewers\NoteDrawing.cs`). Kind `ellipse`, no schema change; any other
+  kind on an image reads as a box. Box and Oval sit beside Draw in the image
+  viewer and Compare (`DrawControls`), kept in `Settings.NoteShape` and
+  shown again when a window is activated. Shift keeps a drawn or resized
+  shape square, and pressing or letting go of Shift mid-drag reshapes at once
+  in the image viewer (Compare only follows the pointer). Change to Oval /
+  Change to Box and Delete Note… are on a note's right-click menu, on its
+  title in the Notes list (the text field keeps its own menu). The entry
+  sheet now prints every note on a picture, in its own shape; before, it took
+  only `note`s.
+- **Not done:** Mac 1.9.0 writes project files and backups as schema
+  10.0.0 (Mac #111, Mac-only iCloud preparation; nothing in the files
+  changes). Windows refuses a newer major version, so it can't import them
+  yet. The user chose to leave it for now (2026-12-24).
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

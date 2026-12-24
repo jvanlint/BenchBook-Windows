@@ -193,13 +193,13 @@ public sealed class VideoMoment : LibraryRecord
 }
 
 /// <summary>
-/// A note, highlight or arrow on a PDF, or a note box on an image or a build
-/// photo. Exactly one of <see cref="ReferenceId"/> and <see cref="BuildPhotoId"/> is set.
+/// A note, highlight or arrow on a PDF, or a note box or oval on an image or a
+/// build photo. Exactly one of <see cref="ReferenceId"/> and <see cref="BuildPhotoId"/> is set.
 /// </summary>
 public sealed class Markup : LibraryRecord
 {
     public string? ReferenceId { get; set; }
-    /// <summary>A build photo's notes are always "note"s on page 0, placed like an image's. Schema 2.</summary>
+    /// <summary>A build photo's notes are on page 0, placed like an image's: "note" for a box, "ellipse" for an oval (#108). Schema 2.</summary>
     public string? BuildPhotoId { get; set; }
     public required int PageIndex { get; set; }
     public required string Kind { get; set; }

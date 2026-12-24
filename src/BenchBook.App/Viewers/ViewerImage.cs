@@ -40,8 +40,8 @@ internal sealed record ViewerImage(ReferenceEntry? Reference, BuildPhotoEntry? P
     public List<Markup> Notes(LibraryStore store) =>
         ImageNotes.Sorted(IsBuildPhoto ? store.BuildPhotoMarkups(Id) : store.Markups(Id));
 
-    public Markup? AddNote(LibraryStore store, PixelRect drawn, double width, double height) =>
-        IsBuildPhoto ? ImageNotes.Add(store, null, drawn, width, height, buildPhotoId: Id) : ImageNotes.Add(store, Id, drawn, width, height);
+    public Markup? AddNote(LibraryStore store, PixelRect drawn, double width, double height, NoteShape shape) =>
+        IsBuildPhoto ? ImageNotes.Add(store, null, drawn, width, height, buildPhotoId: Id, shape: shape) : ImageNotes.Add(store, Id, drawn, width, height, shape: shape);
 
     /// <summary>Previous and next step through the project's image references, or its build photos in grid order.</summary>
     public List<ViewerImage> Siblings(LibraryStore store) => IsBuildPhoto

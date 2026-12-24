@@ -18,7 +18,7 @@ namespace BenchBook.App.Viewers;
 
 /// <summary>
 /// An image in its own window (screens.md, "Image viewer"): the original, with
-/// zoom and pan, numbered note boxes, and a panel of notes and information.
+/// zoom and pan, numbered note boxes and ovals, and a panel of notes and information.
 /// </summary>
 internal sealed partial class ImageViewerWindow : Window
 {
@@ -78,7 +78,8 @@ internal sealed partial class ImageViewerWindow : Window
     private double _layout = 1;
     private readonly Image _image = new() { Stretch = Stretch.Fill };
     private readonly Canvas _overlay = new();
-    private readonly Rectangle _drawing = new() { StrokeThickness = 2, Visibility = Visibility.Collapsed, StrokeDashArray = [4, 2] };
+    /// <summary>The shape being drawn, made when a drag starts.</summary>
+    private Shape _drawing = new Rectangle { Visibility = Visibility.Collapsed };
     private readonly StackPanel _problem = new() { Spacing = 8, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 420, Visibility = Visibility.Collapsed };
     private readonly InfoBar _scaledNotice = new() { Severity = InfoBarSeverity.Informational, IsClosable = true, Margin = new Thickness(12) };
 
@@ -86,7 +87,7 @@ internal sealed partial class ImageViewerWindow : Window
     private readonly AppBarButton _previous = new() { Label = "Previous Image", Icon = new SymbolIcon(Symbol.Back) };
     private readonly AppBarButton _next = new() { Label = "Next Image", Icon = new SymbolIcon(Symbol.Forward) };
     private readonly AppBarToggleButton _showBoxes = new() { Label = "Show Boxes" };
-    private readonly AppBarToggleButton _drawBox = new() { Label = "Draw Box" };
+    private readonly DrawControls _draw;
     private readonly TextBlock _zoomText = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 52, TextAlignment = TextAlignment.Center };
     private readonly AppBarToggleButton _panelButton = new() { Label = "Notes and Info" };
 
@@ -109,6 +110,8 @@ internal sealed partial class ImageViewerWindow : Window
     {
         _services = services;
         _entry = entry;
+        _draw = new DrawControls(services, onSelectedImage: false);
+        _draw.Changed += UpdateCursor;
         Open[entry.Id] = this;
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(App.IconPath);
@@ -119,7 +122,9 @@ internal sealed partial class ImageViewerWindow : Window
         // Describe What You See, pointing at Draw Box, once.
         var tip = Views.TipViews.Create(services);
         root.Children.Add(tip);
-        Views.TipViews.Show(services, tip, BenchBook.Core.Onboarding.Tips.DrawBox, _drawBox, TeachingTipPlacementMode.Bottom);
+        Views.TipViews.Show(services, tip, BenchBook.Core.Onboarding.Tips.DrawBox, _draw.Draw, TeachingTipPlacementMode.Bottom);
+        // Another image window may have chosen the other shape.
+        Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) _draw.Show(); };
         Closed += (_, _) =>
         {
             CommitTyping();
@@ -161,9 +166,6 @@ internal sealed partial class ImageViewerWindow : Window
         _showBoxes.Icon = new FontIcon { Glyph = "\uE7B3" };
         Tip(_showBoxes, "Show or hide boxes (Ctrl+B)");
         _showBoxes.Click += (_, _) => DrawBoxes();
-        _drawBox.Icon = new FontIcon { Glyph = "\uE9A6" };
-        Tip(_drawBox, "Draw a box around a feature, then describe it (Ctrl+D)");
-        _drawBox.Click += (_, _) => UpdateCursor();
         var zoomOut = new AppBarButton { Label = "Zoom Out", Icon = new SymbolIcon(Symbol.ZoomOut) };
         Tip(zoomOut, "Zoom Out (Ctrl+−)");
         zoomOut.Click += (_, _) => ZoomBy(1 / 1.25);
@@ -181,7 +183,7 @@ internal sealed partial class ImageViewerWindow : Window
         Tip(_panelButton, "Show or hide Notes and Info (Ctrl+Alt+I)");
         _panelButton.IsChecked = true;
         _panelButton.Click += (_, _) => _panel.Visibility = _panelButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var command in new ICommandBarElement[] { _previous, _next, new AppBarSeparator(), _showBoxes, _drawBox, new AppBarSeparator(), zoomOut, new AppBarElementContainer { Content = _zoomText, VerticalContentAlignment = VerticalAlignment.Center }, zoomIn, fit, actual, new AppBarSeparator(), _panelButton })
+        foreach (var command in new ICommandBarElement[] { _previous, _next, new AppBarSeparator(), _showBoxes, _draw.Draw, _draw.Box, _draw.Oval, new AppBarSeparator(), zoomOut, new AppBarElementContainer { Content = _zoomText, VerticalContentAlignment = VerticalAlignment.Center }, zoomIn, fit, actual, new AppBarSeparator(), _panelButton })
             commands.PrimaryCommands.Add(command);
 
         _panelTabs.Items.Add(_notesTab);
@@ -241,7 +243,7 @@ internal sealed partial class ImageViewerWindow : Window
         Key(LeftBracket, VirtualKeyModifiers.Control, () => Step(-1));
         Key(RightBracket, VirtualKeyModifiers.Control, () => Step(1));
         Key(VirtualKey.B, VirtualKeyModifiers.Control, () => { _showBoxes.IsChecked = _showBoxes.IsChecked != true; DrawBoxes(); });
-        Key(VirtualKey.D, VirtualKeyModifiers.Control, () => { _drawBox.IsChecked = _drawBox.IsChecked != true; UpdateCursor(); });
+        Key(VirtualKey.D, VirtualKeyModifiers.Control, () => _draw.IsDrawing = !_draw.IsDrawing);
         Key(Plus, VirtualKeyModifiers.Control, () => ZoomBy(1.25));
         Key(VirtualKey.Add, VirtualKeyModifiers.Control, () => ZoomBy(1.25));
         Key(Minus, VirtualKeyModifiers.Control, () => ZoomBy(1 / 1.25));
@@ -254,9 +256,12 @@ internal sealed partial class ImageViewerWindow : Window
             _panel.Visibility = _panelButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         });
         root.KeyboardAcceleratorPlacementMode = KeyboardAcceleratorPlacementMode.Hidden;
+        // Pressing or letting go of Shift mid-drag reshapes at once.
+        _scroller.KeyUp += (_, e) => { if (e.Key == VirtualKey.Shift && _drag is Drag.Draw or Drag.Resize) Reshape(square: false); };
         _scroller.KeyDown += async (_, e) =>
         {
-            if (e.Key == VirtualKey.Escape && _drawBox.IsChecked == true) { _drawBox.IsChecked = false; UpdateCursor(); e.Handled = true; }
+            if (e.Key == VirtualKey.Shift && _drag is Drag.Draw or Drag.Resize) { Reshape(square: true); e.Handled = true; }
+            else if (e.Key == VirtualKey.Escape && _draw.IsDrawing) { _draw.IsDrawing = false; e.Handled = true; }
             else if (e.Key == VirtualKey.Delete && _selected is { } id && _notes.FirstOrDefault(n => n.Id == id) is { } note) { e.Handled = true; await DeleteNote(note); }
         };
     }
@@ -467,31 +472,9 @@ internal sealed partial class ImageViewerWindow : Window
             var rect = NoteGeometry.ToPixels(note, _imageWidth, _imageHeight);
             var color = NamedColors.Color(note.Color) ?? NamedColors.Color("yellow")!.Value;
             var selected = note.Id == _selected;
-            var box = new Rectangle
-            {
-                Width = rect.Width, Height = rect.Height,
-                Stroke = new SolidColorBrush(color), StrokeThickness = (selected ? 3 : 2) * scale,
-                Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(selected ? (byte)40 : (byte)0, color.R, color.G, color.B)),
-            };
-            Canvas.SetLeft(box, rect.X);
-            Canvas.SetTop(box, rect.Y);
-            _overlay.Children.Insert(0, box);
-
-            var badge = new Border
-            {
-                Width = 20, Height = 20, CornerRadius = new CornerRadius(10),
-                Background = new SolidColorBrush(color), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White), BorderThickness = new Thickness(1.5),
-                Child = new TextBlock
-                {
-                    Text = number.ToString(), FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = new SolidColorBrush(note.Color is "yellow" or "green" ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White),
-                },
-                RenderTransform = new ScaleTransform { ScaleX = scale, ScaleY = scale },
-            };
-            Canvas.SetLeft(badge, rect.X - 10 * scale);
-            Canvas.SetTop(badge, rect.Y - 10 * scale);
-            _overlay.Children.Add(badge);
+            var (outline, above) = NoteDrawing.Note(note, number, rect, scale, selected);
+            _overlay.Children.Insert(0, outline);
+            foreach (var element in above) _overlay.Children.Add(element);
 
             if (!selected) continue;
             foreach (var corner in Enum.GetValues<Corner>())
@@ -522,7 +505,13 @@ internal sealed partial class ImageViewerWindow : Window
     private Corner _dragCorner;
 
     private void UpdateCursor() =>
-        _surface.SetCursor(InputSystemCursor.Create(_drawBox.IsChecked == true ? InputSystemCursorShape.Cross : InputSystemCursorShape.Arrow));
+        _surface.SetCursor(InputSystemCursor.Create(_draw.IsDrawing ? InputSystemCursorShape.Cross : InputSystemCursorShape.Arrow));
+
+    /// <summary>Shift held: a square box or a circle.</summary>
+    private static bool Square(PointerRoutedEventArgs e) => e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift);
+
+    private Windows.Foundation.Point _dragPoint;
+    private NoteShape _drawShape;
 
     private void Surface_PointerPressed(object sender, PointerRoutedEventArgs e)
     {
@@ -532,10 +521,16 @@ internal sealed partial class ImageViewerWindow : Window
         var tolerance = HandleSize / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
         _dragStart = point;
 
-        if (_drawBox.IsChecked == true)
+        if (_draw.IsDrawing)
         {
             _drag = Drag.Draw;
+            _drawShape = _draw.Shape;
+            _overlay.Children.Remove(_drawing);
+            _drawing = NoteDrawing.Outline(_drawShape, new PixelRect(point.X, point.Y, 0, 0));
             _drawing.Stroke = new SolidColorBrush(NamedColors.Color("yellow")!.Value);
+            _drawing.StrokeDashArray = [4, 2];
+            _drawing.Visibility = Visibility.Collapsed;
+            _overlay.Children.Add(_drawing);
         }
         else if (_showBoxes.IsChecked == true && _selected is { } id && _notes.FirstOrDefault(n => n.Id == id) is { } selected
                  && NoteGeometry.CornerAt(point.X, point.Y, NoteGeometry.ToPixels(selected, _imageWidth, _imageHeight), tolerance) is { } corner)
@@ -544,7 +539,7 @@ internal sealed partial class ImageViewerWindow : Window
             _dragCorner = corner;
             _dragRect = NoteGeometry.ToPixels(selected, _imageWidth, _imageHeight);
         }
-        else if (_showBoxes.IsChecked == true && _notes.LastOrDefault(n => NoteGeometry.ToPixels(n, _imageWidth, _imageHeight).Contains(point.X, point.Y)) is { } hit)
+        else if (_showBoxes.IsChecked == true && _notes.LastOrDefault(n => NoteGeometry.Contains(point.X, point.Y, NoteGeometry.ToPixels(n, _imageWidth, _imageHeight), NoteShapes.Of(n), tolerance)) is { } hit)
         {
             Select(hit.Id);
             _drag = Drag.Move;
@@ -568,21 +563,9 @@ internal sealed partial class ImageViewerWindow : Window
         var point = e.GetCurrentPoint(_overlay).Position;
         switch (_drag)
         {
-            case Drag.Draw:
-                var drawn = NoteGeometry.FromDrag(_dragStart.X, _dragStart.Y, point.X, point.Y, _imageWidth, _imageHeight);
-                _drawing.StrokeThickness = 2 / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
-                _drawing.Width = drawn.Width;
-                _drawing.Height = drawn.Height;
-                Canvas.SetLeft(_drawing, drawn.X);
-                Canvas.SetTop(_drawing, drawn.Y);
-                _drawing.Visibility = Visibility.Visible;
-                break;
-            case Drag.Move or Drag.Resize when _notes.FirstOrDefault(n => n.Id == _selected) is { } note:
-                var rect = _drag == Drag.Move
-                    ? NoteGeometry.Move(_dragRect, point.X - _dragStart.X, point.Y - _dragStart.Y, _imageWidth, _imageHeight)
-                    : NoteGeometry.Resize(_dragRect, _dragCorner, point.X, point.Y, _imageWidth, _imageHeight);
-                (note.X, note.Y, note.Width, note.Height) = NoteGeometry.ToFractions(rect, _imageWidth, _imageHeight);
-                DrawBoxes();
+            case Drag.Draw or Drag.Move or Drag.Resize:
+                _dragPoint = point;
+                Reshape(Square(e));
                 break;
             case Drag.Pan:
                 var now = e.GetCurrentPoint(_scroller).Position;
@@ -592,10 +575,40 @@ internal sealed partial class ImageViewerWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>Shows the shape being drawn, moved or resized at the last pointer position.</summary>
+    private void Reshape(bool square)
+    {
+        var point = _dragPoint;
+        switch (_drag)
+        {
+            case Drag.Draw:
+                var drawn = NoteGeometry.FromDrag(_dragStart.X, _dragStart.Y, point.X, point.Y, _imageWidth, _imageHeight, square);
+                _drawing.StrokeThickness = 2 / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
+                _drawing.Width = drawn.Width;
+                _drawing.Height = drawn.Height;
+                Canvas.SetLeft(_drawing, drawn.X);
+                Canvas.SetTop(_drawing, drawn.Y);
+                _drawing.Visibility = Visibility.Visible;
+                _drawSquare = square;
+                break;
+            case Drag.Move or Drag.Resize when _notes.FirstOrDefault(n => n.Id == _selected) is { } note:
+                var rect = _drag == Drag.Move
+                    ? NoteGeometry.Move(_dragRect, point.X - _dragStart.X, point.Y - _dragStart.Y, _imageWidth, _imageHeight)
+                    : NoteGeometry.Resize(_dragRect, _dragCorner, point.X, point.Y, _imageWidth, _imageHeight, square);
+                (note.X, note.Y, note.Width, note.Height) = NoteGeometry.ToFractions(rect, _imageWidth, _imageHeight);
+                DrawBoxes();
+                break;
+        }
+    }
+
+    private bool _drawSquare;
+
     private void Surface_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
         if (_drag == Drag.None) return;
         var point = e.GetCurrentPoint(_overlay).Position;
+        if (_drag is Drag.Draw or Drag.Move or Drag.Resize) { _dragPoint = point; Reshape(Square(e)); }
+        _drawSquare = Square(e);
         // Save first: releasing the pointer raises PointerCaptureLost straight away, which cancels an open drag.
         EndDrag(commit: true, point);
         _surface.ReleasePointerCapture(e.Pointer);
@@ -611,9 +624,9 @@ internal sealed partial class ImageViewerWindow : Window
         switch (drag)
         {
             case Drag.Draw:
-                var rect = NoteGeometry.FromDrag(_dragStart.X, _dragStart.Y, point.X, point.Y, _imageWidth, _imageHeight);
-                var added = _services.WithStore(s => _entry.AddNote(s, rect, _imageWidth, _imageHeight));
-                if (added is null) return; // A click, not a box.
+                var rect = NoteGeometry.FromDrag(_dragStart.X, _dragStart.Y, point.X, point.Y, _imageWidth, _imageHeight, _drawSquare);
+                var added = _services.WithStore(s => _entry.AddNote(s, rect, _imageWidth, _imageHeight, _drawShape));
+                if (added is null) return; // A click, not a shape.
                 _showBoxes.IsChecked = true;
                 Changed(added.Id, focusText: true);
                 break;
@@ -657,6 +670,8 @@ internal sealed partial class ImageViewerWindow : Window
             delete.Click += async (_, _) => await DeleteNote(note);
             Grid.SetColumn(delete, 1);
             header.Children.Add(delete);
+            // Right-click the note's title: Change to Oval or Box, and Delete Note….
+            header.ContextFlyout = NoteDrawing.Menu(note, shape => ChangeShape(note, shape), () => _ = DeleteNote(note));
 
             var field = new TextBox { Text = note.Text, PlaceholderText = "Describe this feature", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"Note {number}");
@@ -709,13 +724,19 @@ internal sealed partial class ImageViewerWindow : Window
         _services.NotifyLibraryChanged();
     }
 
+    private void ChangeShape(Markup note, NoteShape shape)
+    {
+        _services.WithStore(s => { ImageNotes.SetShape(s, note, shape); return 0; });
+        Changed(note.Id);
+    }
+
     private async Task DeleteNote(Markup note)
     {
         var dialog = new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
             Title = "Delete Note?",
-            Content = new TextBlock { Text = "The box and its note will be removed. The image isn't changed.", TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = NoteDrawing.DeleteMessage(note), TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = "Delete", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;

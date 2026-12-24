@@ -41,7 +41,7 @@ internal sealed partial class CompareWindow : Window
     private bool _gridChosen;
     /// <summary>The one image shown on its own, if "Show only this image" is on.</summary>
     private ImagePane? _expanded;
-    private readonly AppBarToggleButton _drawBox = new() { Label = "Draw Box", Icon = new FontIcon { Glyph = "\uE9A6" } };
+    private readonly DrawControls _draw;
     private readonly AppBarToggleButton _panelButton = new() { Label = "Notes and Info", IsChecked = true, Icon = new FontIcon { Glyph = "\uE8A0" } };
     private readonly Grid _panel = new() { Width = 300, Padding = new Thickness(12) };
     private readonly SelectorBar _panelTabs = new();
@@ -57,6 +57,9 @@ internal sealed partial class CompareWindow : Window
     private CompareWindow(AppServices services, List<ViewerImage> images)
     {
         _services = services;
+        _draw = new DrawControls(services, onSelectedImage: true);
+        _draw.Changed += ShowDrawMode;
+        Activated += (_, e) => { if (e.WindowActivationState != WindowActivationState.Deactivated) _draw.Show(); };
         SystemBackdrop = new MicaBackdrop();
         AppWindow.SetIcon(App.IconPath);
         WindowFrames.Restore(this, services, "compare", 1400, 820);
@@ -77,11 +80,9 @@ internal sealed partial class CompareWindow : Window
         ToolTipService.SetToolTip(zoomOut, "Zoom out the selected image (Ctrl+−)");
         ToolTipService.SetToolTip(zoomIn, "Zoom in the selected image (Ctrl+=)");
         ToolTipService.SetToolTip(fit, "Fit the selected image (Ctrl+9)");
-        ToolTipService.SetToolTip(_drawBox, "Draw a box on the selected image, then describe it (Ctrl+D)");
-        _drawBox.Click += (_, _) => { foreach (var p in _panes) p.DrawMode = p == _selected && _drawBox.IsChecked == true; };
         ToolTipService.SetToolTip(_panelButton, "Show or hide Notes and Info (Ctrl+Alt+I)");
         _panelButton.Click += (_, _) => _panel.Visibility = _panelButton.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var command in new ICommandBarElement[] { _gridLayout, _showBoxes, _drawBox, new AppBarSeparator(), zoomOut, zoomIn, fit, new AppBarSeparator(), _panelButton, new AppBarElementContainer { Content = _dropHint } })
+        foreach (var command in new ICommandBarElement[] { _gridLayout, _showBoxes, _draw.Draw, _draw.Box, _draw.Oval, new AppBarSeparator(), zoomOut, zoomIn, fit, new AppBarSeparator(), _panelButton, new AppBarElementContainer { Content = _dropHint } })
             commands.PrimaryCommands.Add(command);
 
         // References or build photos dragged in from a gallery join the comparison, up to four.
@@ -147,11 +148,7 @@ internal sealed partial class CompareWindow : Window
         Key((Windows.System.VirtualKey)187, () => _selected?.ZoomBy(1.25));
         Key((Windows.System.VirtualKey)189, () => _selected?.ZoomBy(1 / 1.25));
         Key(Windows.System.VirtualKey.Number9, () => _selected?.Fit());
-        Key(Windows.System.VirtualKey.D, () =>
-        {
-            _drawBox.IsChecked = _drawBox.IsChecked != true;
-            foreach (var p in _panes) p.DrawMode = p == _selected && _drawBox.IsChecked == true;
-        });
+        Key(Windows.System.VirtualKey.D, () => _draw.IsDrawing = !_draw.IsDrawing);
         var panelKey = new KeyboardAccelerator { Key = Windows.System.VirtualKey.I, Modifiers = Windows.System.VirtualKeyModifiers.Control | Windows.System.VirtualKeyModifiers.Menu };
         panelKey.Invoked += (_, args) =>
         {
@@ -210,9 +207,19 @@ internal sealed partial class CompareWindow : Window
         foreach (var p in _panes)
         {
             p.IsSelected = p == pane;
-            p.DrawMode = p == pane && _drawBox.IsChecked == true;
         }
+        ShowDrawMode();
         ShowNotes();
+    }
+
+    /// <summary>Only the selected image draws, in the chosen shape.</summary>
+    private void ShowDrawMode()
+    {
+        foreach (var p in _panes)
+        {
+            p.DrawMode = p == _selected && _draw.IsDrawing;
+            p.DrawShape = _draw.Shape;
+        }
     }
 
     // MARK: Notes and Info, for the selected image
@@ -250,6 +257,7 @@ internal sealed partial class CompareWindow : Window
             delete.Click += async (_, _) => await DeleteNote(pane, note);
             Grid.SetColumn(delete, 1);
             header.Children.Add(delete);
+            header.ContextFlyout = NoteDrawing.Menu(note, shape => ChangeShape(pane, note, shape), () => _ = DeleteNote(pane, note));
 
             var field = new TextBox { Text = note.Text, PlaceholderText = "Describe this feature", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"Note {number}");
@@ -310,13 +318,22 @@ internal sealed partial class CompareWindow : Window
             if (_noteFields.TryGetValue(note.Id, out var field)) SaveText(pane, note, field.Text);
     }
 
+    private void ChangeShape(ImagePane pane, Markup note, NoteShape shape)
+    {
+        CommitTyping();
+        _services.WithStore(st => { ImageNotes.SetShape(st, note, shape); return 0; });
+        pane.Reload(note.Id);
+        ShowNotes();
+        _services.NotifyLibraryChanged();
+    }
+
     private async Task DeleteNote(ImagePane pane, Markup note)
     {
         var dialog = new ContentDialog
         {
             XamlRoot = Content.XamlRoot,
             Title = "Delete Note?",
-            Content = new TextBlock { Text = "The box and its note will be removed. The image isn't changed.", TextWrapping = TextWrapping.Wrap },
+            Content = new TextBlock { Text = NoteDrawing.DeleteMessage(note), TextWrapping = TextWrapping.Wrap },
             PrimaryButtonText = "Delete", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
@@ -360,7 +377,7 @@ internal sealed partial class CompareWindow : Window
     }
 }
 
-/// <summary>One image in Compare: its own zoom and pan, its boxes, and Previous, Next and Remove.</summary>
+/// <summary>One image in Compare: its own zoom and pan, its boxes and ovals, and Previous, Next and Remove.</summary>
 internal sealed partial class ImagePane : UserControl
 {
     private readonly AppServices _services;
@@ -404,7 +421,8 @@ internal sealed partial class ImagePane : UserControl
                 _drawStart = point;
                 _drawing = true;
             }
-            else if (_showBoxes && _notes.LastOrDefault(n => NoteGeometry.ToPixels(n, _width, _height).Contains(point.X, point.Y)) is { } hit)
+            else if (_showBoxes && _notes.LastOrDefault(n => NoteGeometry.Contains(point.X, point.Y, NoteGeometry.ToPixels(n, _width, _height), NoteShapes.Of(n),
+                         HitTolerance / Math.Max(_scroller.ZoomFactor * _layout, 0.0001))) is { } hit)
             {
                 SelectNote(hit.Id);
                 NoteChosen?.Invoke(this, hit.Id);
@@ -424,7 +442,7 @@ internal sealed partial class ImagePane : UserControl
             if (_drawing)
             {
                 var point = e.GetCurrentPoint(_overlay).Position;
-                var rect = NoteGeometry.FromDrag(_drawStart.X, _drawStart.Y, point.X, point.Y, _width, _height);
+                var rect = NoteGeometry.FromDrag(_drawStart.X, _drawStart.Y, point.X, point.Y, _width, _height, Square(e));
                 DrawBoxes(rect);
                 return;
             }
@@ -442,9 +460,9 @@ internal sealed partial class ImagePane : UserControl
             _panning = false;
             _surface.ReleasePointerCapture(e.Pointer);
             if (!drawing) return;
-            var rect = NoteGeometry.FromDrag(_drawStart.X, _drawStart.Y, point.X, point.Y, _width, _height);
-            var added = _services.WithStore(st => Entry.AddNote(st, rect, _width, _height));
-            if (added is null) { DrawBoxes(); return; } // A click, not a box.
+            var rect = NoteGeometry.FromDrag(_drawStart.X, _drawStart.Y, point.X, point.Y, _width, _height, Square(e));
+            var added = _services.WithStore(st => Entry.AddNote(st, rect, _width, _height, DrawShape));
+            if (added is null) { DrawBoxes(); return; } // A click, not a shape.
             Reload(added.Id);
             NoteAdded?.Invoke(this, added.Id);
         };
@@ -522,8 +540,17 @@ internal sealed partial class ImagePane : UserControl
     /// <summary>A box was clicked; its note's id.</summary>
     public event EventHandler<string>? NoteChosen;
 
-    /// <summary>When on, dragging on the image draws a box.</summary>
+    /// <summary>When on, dragging on the image draws a box or an oval.</summary>
     public bool DrawMode { get; set; }
+
+    /// <summary>What a drag draws.</summary>
+    public NoteShape DrawShape { get; set; }
+
+    /// <summary>Screen units around a note that still count as clicking it.</summary>
+    private const double HitTolerance = 9;
+
+    /// <summary>Shift held: a square box or a circle.</summary>
+    private static bool Square(PointerRoutedEventArgs e) => e.KeyModifiers.HasFlag(Windows.System.VirtualKeyModifiers.Shift);
 
     public IReadOnlyList<Markup> Notes => _notes;
 
@@ -657,48 +684,23 @@ internal sealed partial class ImagePane : UserControl
         if (!_loaded) return;
         if (drawing is { } preview)
         {
-            var thin = 2 / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
-            var outline = new Rectangle
-            {
-                Width = preview.Width, Height = preview.Height, StrokeThickness = thin, StrokeDashArray = [4, 2],
-                Stroke = new SolidColorBrush(NamedColors.Color("yellow")!.Value),
-            };
-            Canvas.SetLeft(outline, preview.X);
-            Canvas.SetTop(outline, preview.Y);
+            var outline = NoteDrawing.Outline(DrawShape, preview);
+            outline.StrokeThickness = 2 / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
+            outline.StrokeDashArray = [4, 2];
+            outline.Stroke = new SolidColorBrush(NamedColors.Color("yellow")!.Value);
             _overlay.Children.Add(outline);
         }
         if (!_showBoxes) return;
         var scale = 1 / Math.Max(_scroller.ZoomFactor * _layout, 0.0001);
         var number = 0;
+        var badges = new List<UIElement>();
         foreach (var note in _notes)
         {
-            number++;
-            var rect = NoteGeometry.ToPixels(note, _width, _height);
-            var color = NamedColors.Color(note.Color) ?? NamedColors.Color("yellow")!.Value;
-            var chosen = note.Id == _selectedNote;
-            var box = new Rectangle
-            {
-                Width = rect.Width, Height = rect.Height, Stroke = new SolidColorBrush(color), StrokeThickness = (chosen ? 3 : 2) * scale,
-                Fill = new SolidColorBrush(Windows.UI.Color.FromArgb(chosen ? (byte)40 : (byte)0, color.R, color.G, color.B)),
-            };
-            Canvas.SetLeft(box, rect.X);
-            Canvas.SetTop(box, rect.Y);
-            _overlay.Children.Add(box);
-            var badge = new Border
-            {
-                Width = 20, Height = 20, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(color),
-                BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White), BorderThickness = new Thickness(1.5),
-                Child = new TextBlock
-                {
-                    Text = number.ToString(), FontSize = 11, FontWeight = Microsoft.UI.Text.FontWeights.Bold,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = new SolidColorBrush(note.Color is "yellow" or "green" ? Microsoft.UI.Colors.Black : Microsoft.UI.Colors.White),
-                },
-                RenderTransform = new ScaleTransform { ScaleX = scale, ScaleY = scale },
-            };
-            Canvas.SetLeft(badge, rect.X - 10 * scale);
-            Canvas.SetTop(badge, rect.Y - 10 * scale);
-            _overlay.Children.Add(badge);
+            var (shape, above) = NoteDrawing.Note(note, ++number, NoteGeometry.ToPixels(note, _width, _height), scale, note.Id == _selectedNote);
+            _overlay.Children.Add(shape);
+            badges.AddRange(above);
         }
+        // Badges over every outline, as in the image viewer.
+        foreach (var badge in badges) _overlay.Children.Add(badge);
     }
 }

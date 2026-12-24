@@ -10,10 +10,10 @@ namespace BenchBook.Core.EntrySheets;
 /// </summary>
 public sealed record EntrySheetContent
 {
-    /// <summary>A box note on a picture: fractions of the image from its top-left corner.</summary>
-    public sealed record Note(double X, double Y, double Width, double Height, int Number, string Text);
+    /// <summary>A box or oval note on a picture: fractions of the image from its top-left corner.</summary>
+    public sealed record Note(double X, double Y, double Width, double Height, int Number, string Text, NoteShape Shape = NoteShape.Box);
 
-    /// <summary>A photo or reference image, with its caption and note boxes.</summary>
+    /// <summary>A photo or reference image, with its caption and notes.</summary>
     public sealed record Picture(string FilePath, string Caption, IReadOnlyList<Note> Notes);
 
     /// <summary>A kit's details as the project's Kits tab has them.</summary>
@@ -51,8 +51,8 @@ public sealed record EntrySheetContent
         Picture? Make(string? assetId, string? caption, IEnumerable<Markup> notes)
         {
             if (assetId is null || store.Asset(assetId) is not { } asset || location.FullPath(asset.OriginalRelativePath) is not { } path) return null;
-            return new Picture(path, (caption ?? "").Trim(), ImageNotes.Sorted(notes.Where(n => n.Kind == MarkupKinds.Note))
-                .Select((n, i) => new Note(n.X, n.Y, n.Width, n.Height, i + 1, n.Text.Trim())).ToList());
+            return new Picture(path, (caption ?? "").Trim(), ImageNotes.Sorted(notes)
+                .Select((n, i) => new Note(n.X, n.Y, n.Width, n.Height, i + 1, n.Text.Trim(), NoteShapes.Of(n))).ToList());
         }
 
         var ordered = EntrySheetRules.InOrder(items);

@@ -13,6 +13,8 @@ public sealed class AppSettings
     public bool FetchLinkDetails { get; set; } = true;
     public bool OpenImagesAtActualSize { get; set; }
     public bool ShowNoteBoxes { get; set; } = true;
+    /// <summary>What Draw makes in the image viewer and Compare: "box" or "oval" (#108). Remembered for every image window.</summary>
+    public string NoteShape { get; set; } = "box";
     public string NewProjectStatus { get; set; } = ProjectStatus.Researching;
     /// <summary>The sidebar's status filter; null shows every project.</summary>
     public string? ProjectStatusFilter { get; set; }
