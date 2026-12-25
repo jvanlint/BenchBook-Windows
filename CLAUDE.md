@@ -428,7 +428,8 @@ Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought 
     Extension and Get the Chrome Extension to Settings with the store pages.
   - Edge Add-ons (#24): CRX ID `lbofbmlblpmhaffbaeneknlkapablabh`
     (`BrowserHost.EdgeExtensionId`), from the user's Partner Center draft on
-    2026-12-20. Settings › Browser Extension › Get the Edge Extension opens
+    2026-12-20. Live in the store from 2026-12-26. Settings › Browser
+    Extension › Get the Edge Extension opens
     `microsoftedge.microsoft.com/addons/detail/<id>`. Partner Center's Store
     ID and Product ID aren't needed. Chrome Web Store: not yet.
   - Other Chrome-based browsers (Brave, Vivaldi, Opera) would need their own
