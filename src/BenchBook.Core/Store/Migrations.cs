@@ -333,6 +333,21 @@ internal static class Migrations
         ALTER TABLE projects ADD COLUMN referenceSortAscending INTEGER;
         ALTER TABLE reference_items ADD COLUMN sortIndex INTEGER;
         """),
+
+        // 8: library schema 12.0.0. Checklists (#38, BenchBook#120). Deleting a
+        // project deletes its checklist.
+        new("12.0.0", """
+        CREATE TABLE checklist_items (
+            id TEXT PRIMARY KEY NOT NULL,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL,
+            projectId TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            done INTEGER NOT NULL,
+            sortIndex INTEGER NOT NULL
+        );
+        CREATE INDEX checklist_items_project ON checklist_items(projectId);
+        """),
     ];
 
     public static int Latest => Steps.Count;

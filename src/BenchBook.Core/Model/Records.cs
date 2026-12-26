@@ -518,3 +518,21 @@ public sealed class EntrySheetItem : LibraryRecord
         Caption = Optional(Caption);
     }
 }
+
+/// <summary>One line of a project's checklist (#120): something to check or do. Schema 12.0.0.</summary>
+public sealed class ChecklistItem : LibraryRecord
+{
+    public required string ProjectId { get; set; }
+    /// <summary>One line, up to 500 characters, not empty.</summary>
+    public required string Text { get; set; }
+    /// <summary>Ticked off.</summary>
+    public bool Done { get; set; }
+    /// <summary>Its place in the list, from 0. Ties go by createdAt, then id.</summary>
+    public int SortIndex { get; set; }
+
+    internal override void Tidy()
+    {
+        base.Tidy();
+        ProjectId = TidyId(ProjectId)!;
+    }
+}

@@ -279,6 +279,19 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below are b
   `referenceSortAscending` and `sortIndex` alone on update, so a copy read
   earlier can't put back an old order; only their own statements write
   them. Moving a reference clears its place.
+- **Done:** the checklist, schema 12.0.0 (#38, Mac #120; migration step 8,
+  `checklist_items`, `Core\Projects\Checklist.cs`, `Views\ChecklistPanel.cs`).
+  A 280 px pane on the right of the project page, beside the tabs and
+  header, shown by the Checklist toggle on the command bar (Ctrl+Shift+K),
+  kept in `Settings.ShowsChecklist`; Hide Ticked is
+  `Settings.ChecklistHidesTicked`. An AppBarToggleButton can't carry a
+  badge, so the count is in its label: "Checklist (3)". Text is a TextBlock
+  (struck through when ticked) that becomes a TextBox when clicked; Enter or
+  leaving saves, Esc cancels. The list reorders with `CanReorderItems`;
+  `Checklist.Arrange` puts the shown items back into their slots, so hidden
+  ticked items keep their places. Blank items are dropped when files are
+  read. Search lists items last under their project; opening one shows the
+  project with the panel open (`AppServices.ShowChecklist`).
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

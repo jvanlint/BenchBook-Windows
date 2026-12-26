@@ -15,6 +15,10 @@ public sealed class AppSettings
     public bool ShowNoteBoxes { get; set; } = true;
     /// <summary>What Draw makes in the image viewer and Compare: "box" or "oval" (#108). Remembered for every image window.</summary>
     public string NoteShape { get; set; } = "box";
+    /// <summary>Whether the project page's Checklist panel is showing, one setting for every project (#120).</summary>
+    public bool ShowsChecklist { get; set; }
+    /// <summary>Hide Ticked in the Checklist panel, for every project (#120).</summary>
+    public bool ChecklistHidesTicked { get; set; }
     public string NewProjectStatus { get; set; } = ProjectStatus.Researching;
     /// <summary>The sidebar's status filter; null shows every project.</summary>
     public string? ProjectStatusFilter { get; set; }

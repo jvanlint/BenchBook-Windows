@@ -154,6 +154,9 @@ public sealed class AppServices : IDisposable, IStoreAccess
     /// <summary>Shows a project's Build Photos, with one photo selected. Set by the window.</summary>
     public Action<string, string>? ShowBuildPhoto { get; set; }
 
+    /// <summary>Shows a project with its Checklist panel open, by project id (#120).</summary>
+    public Action<string>? ShowChecklist { get; set; }
+
     /// <summary>Shows a kit on the Kits screen. Set by the window.</summary>
     public Action<string>? ShowKit { get; set; }
 

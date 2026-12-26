@@ -220,6 +220,16 @@ public static class ProjectImporter
                 }
             }
 
+            // The checklist (#120). Blank items are skipped.
+            foreach (var item in records.ChecklistItems)
+            {
+                if (Checklist.Cleaned(item.Text) is not { } text) continue;
+                item.Id = NewId(item.Id);
+                item.ProjectId = project.Id;
+                item.Text = text;
+                added.ChecklistItems.Add(item);
+            }
+
             // A kit is one physical box: it's never copied, and a kit building another project stays there.
             var libraryKits = library.Kits.ToDictionary(k => k.Id, Ids.Comparer);
             var kitsToJoin = new List<string>();
@@ -430,6 +440,7 @@ public static class ProjectImporter
         var sheets = new HashSet<string>(library.EntrySheets.Where(s => Mine(s.ProjectId)).Select(s => s.Id), Ids.Comparer);
         ids.UnionWith(sheets);
         ids.UnionWith(library.EntrySheetItems.Where(i => sheets.Contains(i.EntrySheetId)).Select(i => i.Id));
+        ids.UnionWith(library.ChecklistItems.Where(i => Mine(i.ProjectId)).Select(i => i.Id));
         return ids;
     }
 

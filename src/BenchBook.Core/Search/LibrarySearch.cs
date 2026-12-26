@@ -65,10 +65,11 @@ public sealed record ReferenceHit(ReferenceEntry Entry, IReadOnlyList<SearchMatc
 
 public sealed record BuildPhotoHit(BuildPhotoEntry Entry, IReadOnlyList<SearchMatch> Matches);
 
-/// <summary>A project's matching references, then its matching build photos in gallery order.</summary>
-public sealed record ProjectHits(Project Project, IReadOnlyList<ReferenceHit> Hits, IReadOnlyList<BuildPhotoHit>? PhotoHits = null)
+/// <summary>A project's matching references, then its matching build photos in gallery order, then its checklist items in list order.</summary>
+public sealed record ProjectHits(Project Project, IReadOnlyList<ReferenceHit> Hits, IReadOnlyList<BuildPhotoHit>? PhotoHits = null, IReadOnlyList<ChecklistItem>? ChecklistHits = null)
 {
     public IReadOnlyList<BuildPhotoHit> Photos => PhotoHits ?? [];
+    public IReadOnlyList<ChecklistItem> Checklist => ChecklistHits ?? [];
 }
 
 public sealed record SearchResults(
@@ -80,6 +81,7 @@ public sealed record SearchResults(
 {
     public int ReferenceCount => ReferenceGroups.Sum(g => g.Hits.Count);
     public int BuildPhotoCount => ReferenceGroups.Sum(g => g.Photos.Count);
+    public int ChecklistCount => ReferenceGroups.Sum(g => g.Checklist.Count);
     public bool IsEmpty => Projects.Count == 0 && Kits.Count == 0 && Paints.Count == 0 && AftermarketItems.Count == 0 && ReferenceGroups.Count == 0;
 }
 
@@ -101,6 +103,7 @@ public sealed class LibrarySearch
     private readonly List<(AftermarketItem Item, List<SearchField> Fields)> _items;
     private readonly List<Entry> _references;
     private readonly List<PhotoEntry> _photos;
+    private readonly List<(ChecklistItem Item, SearchField Field)> _checklist;
 
     public LibrarySearch(LibraryStore store)
     {
@@ -135,6 +138,8 @@ public sealed class LibrarySearch
             e,
             e.Tags.Select(t => t.NormalizedName).ToHashSet(StringComparer.Ordinal),
             PhotoParts(e, photoNotes.GetValueOrDefault(e.Photo.Id) ?? []))).ToList();
+        // Checklist items are found by their text (#120).
+        _checklist = Projects.Checklist.Sorted(snapshot.ChecklistItems).Select(i => (i, SearchField.Of(i.Text))).ToList();
     }
 
     public SearchResults Search(SearchQuery query)
@@ -164,10 +169,14 @@ public sealed class LibrarySearch
             if (!photoHits.TryGetValue(projectId, out var list)) photoHits[projectId] = list = [];
             list.Add(new BuildPhotoHit(entry.Photo, matches));
         }
-        var groups = _projects.Where(p => hits.ContainsKey(p.Project.Id) || photoHits.ContainsKey(p.Project.Id)).Select(p => new ProjectHits(p.Project,
+        // Checklist items have no tags.
+        var checklist = (query.Tags.Count > 0 ? [] : _checklist.Where(c => query.MatchesEveryWord([c.Field])).Select(c => c.Item))
+            .ToLookup(i => i.ProjectId, Ids.Comparer);
+        var groups = _projects.Where(p => hits.ContainsKey(p.Project.Id) || photoHits.ContainsKey(p.Project.Id) || checklist.Contains(p.Project.Id)).Select(p => new ProjectHits(p.Project,
             // Title matches first, then newest first, as in the gallery.
             (hits.GetValueOrDefault(p.Project.Id) ?? []).OrderByDescending(h => h.Matches.Any(m => m.IsTitle)).ThenByDescending(h => h.Entry.Reference.CapturedAt).ToList(),
-            BuildPhotoText.GalleryOrder(photoHits.GetValueOrDefault(p.Project.Id) ?? [], h => h.Entry.Photo).ToList())).ToList();
+            BuildPhotoText.GalleryOrder(photoHits.GetValueOrDefault(p.Project.Id) ?? [], h => h.Entry.Photo).ToList(),
+            checklist[p.Project.Id].ToList())).ToList();
         return new SearchResults(projects, kits, paints, items, groups);
     }
 

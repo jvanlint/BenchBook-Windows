@@ -46,7 +46,8 @@ internal sealed partial class SearchPage : Page
         var count = results.ReferenceCount;
         // "Search · 4 references", adding "2 build photos" when there are any.
         _title.Text = $"Search · {count:N0} {(count == 1 ? "reference" : "references")}"
-            + (results.BuildPhotoCount > 0 ? $", {Words.Count(results.BuildPhotoCount, "build photo")}" : "");
+            + (results.BuildPhotoCount > 0 ? $", {Words.Count(results.BuildPhotoCount, "build photo")}" : "")
+            + (results.ChecklistCount > 0 ? $", {Words.Count(results.ChecklistCount, "checklist item")}" : "");
 
         // Tag tokens: each narrows the results to references with every chosen tag.
         _tokens.Children.Clear();
@@ -114,7 +115,8 @@ internal sealed partial class SearchPage : Page
         }).ToList();
         _groups.Show(
             results.ReferenceGroups.SelectMany(g => g.Hits).Select(hit => new ResultRow(hit.Entry, Lines(hit.Matches))).ToList(),
-            results.ReferenceGroups.SelectMany(g => g.Photos).Select(hit => new PhotoResultRow(hit.Entry, Lines(hit.Matches))).ToList());
+            results.ReferenceGroups.SelectMany(g => g.Photos).Select(hit => new PhotoResultRow(hit.Entry, Lines(hit.Matches))).ToList(),
+            results.ReferenceGroups.SelectMany(g => g.Checklist).ToList());
     }
 
     /// <summary>Box art, brand and name, scale, number and notes, and its status or "Not Owned".</summary>

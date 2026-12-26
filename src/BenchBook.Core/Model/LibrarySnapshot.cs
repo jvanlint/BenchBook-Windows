@@ -4,7 +4,7 @@ namespace BenchBook.Core.Model;
 public sealed class LibrarySnapshot
 {
     /// <summary>The data model version this app reads and writes (library-format.md, "Compatibility").</summary>
-    public const string CurrentSchemaVersion = "11.0.0";
+    public const string CurrentSchemaVersion = "12.0.0";
 
     public string SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<Project> Projects { get; set; } = [];
@@ -24,16 +24,19 @@ public sealed class LibrarySnapshot
     public List<Kit> Kits { get; set; } = [];
     public List<EntrySheet> EntrySheets { get; set; } = [];
     public List<EntrySheetItem> EntrySheetItems { get; set; } = [];
+    public List<ChecklistItem> ChecklistItems { get; set; } = [];
 
     internal IEnumerable<LibraryRecord> AllRecords() =>
         Projects.Cast<LibraryRecord>()
             .Concat(References).Concat(Assets).Concat(Tags).Concat(ReferenceTags)
             .Concat(VideoMoments).Concat(Markups).Concat(Paints).Concat(OwnedPaints).Concat(PaintMixParts)
             .Concat(ProjectPaints).Concat(AftermarketItems).Concat(BuildPhotos).Concat(BuildPhotoTags).Concat(Kits)
-            .Concat(EntrySheets).Concat(EntrySheetItems);
+            .Concat(EntrySheets).Concat(EntrySheetItems).Concat(ChecklistItems);
 
     internal void Tidy()
     {
+        // A checklist item is a line of text: one without any is left out, as importing does.
+        ChecklistItems.RemoveAll(i => string.IsNullOrWhiteSpace(i.Text));
         foreach (var record in AllRecords()) record.Tidy();
     }
 
@@ -169,6 +172,8 @@ public sealed class LibrarySnapshot
             else if (item.BuildPhotoId is not null) Link("entry sheet item", item.Id, item.BuildPhotoId, buildPhotos);
             else Link("entry sheet item", item.Id, item.ReferenceId, references);
         }
+
+        foreach (var item in ChecklistItems) Link("checklist item", item.Id, item.ProjectId, projects);
 
         foreach (var paint in Paints)
             if (string.IsNullOrWhiteSpace(paint.Brand) || (!paint.IsMix && string.IsNullOrWhiteSpace(paint.Code)))

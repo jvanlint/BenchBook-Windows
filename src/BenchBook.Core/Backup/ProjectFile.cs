@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using BenchBook.Core.Model;
+using BenchBook.Core.Projects;
 using BenchBook.Core.Store;
 
 namespace BenchBook.Core.Backup;
@@ -238,6 +239,9 @@ public static class ProjectExporter
                 if (inFile) records.EntrySheetItems.Add(item);
             }
         }
+
+        // The checklist, in its order (#120).
+        records.ChecklistItems.AddRange(Checklist.Sorted(library.ChecklistItems.Where(i => Mine(i.ProjectId))));
 
         records.Tags.AddRange(library.Tags.Where(t => tagIds.Contains(t.Id)).OrderBy(t => t.NormalizedName, StringComparer.Ordinal));
 

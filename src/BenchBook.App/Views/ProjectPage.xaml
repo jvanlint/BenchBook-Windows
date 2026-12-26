@@ -20,6 +20,12 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
+    <!-- The tabs, then the Checklist panel on the right when it's showing (#120). -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
     <Grid Padding="32,20,32,12" RowSpacing="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -81,6 +87,14 @@
                         <KeyboardAccelerator Modifiers="Control" Key="I" />
                     </AppBarButton.KeyboardAccelerators>
                 </AppBarButton>
+                <AppBarToggleButton x:Name="ChecklistButton" Label="Checklist" Click="Checklist_Click" ToolTipService.ToolTip="Show Checklist (Ctrl+Shift+K)">
+                    <AppBarToggleButton.Icon>
+                        <FontIcon Glyph="&#xE9D5;" />
+                    </AppBarToggleButton.Icon>
+                    <AppBarToggleButton.KeyboardAccelerators>
+                        <KeyboardAccelerator Modifiers="Control,Shift" Key="K" />
+                    </AppBarToggleButton.KeyboardAccelerators>
+                </AppBarToggleButton>
                 <CommandBar.SecondaryCommands>
                     <AppBarButton Label="Entry Sheet…" Click="EntrySheet_Click">
                         <AppBarButton.Icon>
@@ -113,6 +127,9 @@
 
         <ContentControl x:Name="OtherTab" Grid.Row="2" Visibility="Collapsed"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" IsTabStop="False" />
+    </Grid>
+        <ContentControl x:Name="ChecklistHost" Grid.Column="1" Width="280" Visibility="Collapsed" IsTabStop="False"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
     </Grid>
         <ContentControl x:Name="StatusHost" Grid.Row="1" IsTabStop="False"
                         HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />

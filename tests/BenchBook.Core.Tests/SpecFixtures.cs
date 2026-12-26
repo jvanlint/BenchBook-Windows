@@ -32,6 +32,10 @@ public class SpecFixtures
     [InlineData("format/11.0.0/project.expected.json")]
     [InlineData("format/11.0.0/backup.benchbookbackup")]
     [InlineData("format/11.0.0/backup.expected.json")]
+    [InlineData("format/12.0.0/project.benchbookproject")]
+    [InlineData("format/12.0.0/project.expected.json")]
+    [InlineData("format/12.0.0/backup.benchbookbackup")]
+    [InlineData("format/12.0.0/backup.expected.json")]
     public void TheCopiesMatchTheSpec(string name)
     {
         var original = Path.Combine(Spec, name);

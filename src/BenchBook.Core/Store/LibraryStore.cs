@@ -30,6 +30,7 @@ public sealed partial class LibraryStore : IDisposable
     private static readonly TableMap<Kit> KitsTable = new("kits");
     private static readonly TableMap<EntrySheet> EntrySheetsTable = new("entry_sheets");
     private static readonly TableMap<EntrySheetItem> EntrySheetItemsTable = new("entry_sheet_items");
+    private static readonly TableMap<ChecklistItem> ChecklistTable = new("checklist_items");
 
     private readonly SqliteConnection _connection;
 
@@ -196,6 +197,7 @@ public sealed partial class LibraryStore : IDisposable
             Kits = KitsTable.ReadAll(_connection, transaction),
             EntrySheets = EntrySheetsTable.ReadAll(_connection, transaction),
             EntrySheetItems = EntrySheetItemsTable.ReadAll(_connection, transaction),
+            ChecklistItems = ChecklistTable.ReadAll(_connection, transaction),
         };
         transaction.Commit();
         return snapshot;
@@ -224,6 +226,7 @@ public sealed partial class LibraryStore : IDisposable
         KitsTable.InsertAll(_connection, transaction, snapshot.Kits);
         EntrySheetsTable.InsertAll(_connection, transaction, snapshot.EntrySheets);
         EntrySheetItemsTable.InsertAll(_connection, transaction, snapshot.EntrySheetItems);
+        ChecklistTable.InsertAll(_connection, transaction, snapshot.ChecklistItems);
         transaction.Commit();
     }
 

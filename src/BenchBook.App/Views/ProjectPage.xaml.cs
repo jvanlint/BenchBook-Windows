@@ -38,6 +38,7 @@ public sealed partial class ProjectPage : Page
         _args.Services.EntrySheetStarted += EntrySheetStarted;
         _args.Services.LibraryChanged += LibraryChanged;
         StatusHost.Content = _status = new WorkspaceStatusBar(_args.Services, project.Id);
+        ShowChecklist(_args.Services.Settings.ShowsChecklist);
         ShowStatus();
         await References.ShowAsync(_args.Services, project);
     }
@@ -55,8 +56,53 @@ public sealed partial class ProjectPage : Page
         _status?.Show(null);
     }
 
-    /// <summary>The project photo may have been set, deleted or moved, in References or elsewhere.</summary>
-    private void LibraryChanged(object? sender, EventArgs e) => _ = ShowProjectPhoto();
+    /// <summary>The project photo may have been set, deleted or moved, in References or elsewhere. The checklist may have come in with an import.</summary>
+    private void LibraryChanged(object? sender, EventArgs e)
+    {
+        _ = ShowProjectPhoto();
+        if (_checklist is { IsChanging: false }) _checklist.Reload();
+        else if (_checklist is null) ShowChecklistCount();
+    }
+
+    // MARK: Checklist (#120)
+
+    private ChecklistPanel? _checklist;
+
+    private void Checklist_Click(object sender, RoutedEventArgs e)
+    {
+        if (_args is null) return;
+        var show = ChecklistButton.IsChecked == true;
+        _args.Services.Settings.ShowsChecklist = show;
+        _args.Services.SaveSettings();
+        ShowChecklist(show);
+        if (show) _checklist?.FocusAddField();
+    }
+
+    /// <summary>Shows or hides the Checklist panel. Whether it shows is one setting for every project.</summary>
+    public void ShowChecklist(bool show)
+    {
+        if (_args is null) return;
+        if (show && _checklist is null)
+        {
+            _checklist = new ChecklistPanel(_args.Services, _args.Project.Id);
+            _checklist.OpenCountChanged += (_, count) => ShowChecklistCount(count);
+            ChecklistHost.Content = _checklist;
+        }
+        ChecklistButton.IsChecked = show;
+        ChecklistHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ToolTipService.SetToolTip(ChecklistButton, (show ? "Hide Checklist" : "Show Checklist") + " (Ctrl+Shift+K)");
+        if (_checklist is null) ShowChecklistCount();
+    }
+
+    /// <summary>The button shows how many items are still to do, as "Checklist (3)".</summary>
+    private void ShowChecklistCount(int? count = null)
+    {
+        if (_args is null) return;
+        var projectId = _args.Project.Id;
+        var open = count ?? _args.Services.WithStore(s => s.OpenChecklistCount(projectId));
+        ChecklistButton.Label = open > 0 ? $"Checklist ({open:N0})" : "Checklist";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ChecklistButton, open > 0 ? $"Checklist, {open:N0} to do" : "Checklist");
+    }
 
     private void EntrySheetStarted(object? sender, string projectId)
     {

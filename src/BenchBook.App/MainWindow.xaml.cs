@@ -89,6 +89,17 @@ public sealed partial class MainWindow : Window
                 if (ContentFrame.Content is ProjectPage page) page.ShowAftermarket();
             });
         };
+        services.ShowChecklist = projectId =>
+        {
+            // Whether the panel shows is one setting, so it's open for the project when its page loads.
+            _services.Settings.ShowsChecklist = true;
+            _services.SaveSettings();
+            ShowProject(projectId);
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                if (ContentFrame.Content is ProjectPage page) page.ShowChecklist(true);
+            });
+        };
         services.ShowBuildPhoto = (projectId, photoId) =>
         {
             ShowProject(projectId);

@@ -41,14 +41,17 @@ internal sealed class ReferenceGroupsView : UserControl
     public Func<Task>? Changed { get; set; }
 
     /// <param name="photos">Build photos, listed after each project's references.</param>
-    public void Show(IReadOnlyList<ResultRow> rows, IReadOnlyList<PhotoResultRow>? photos = null)
+    /// <param name="checklist">Checklist items, listed last under their project (#120).</param>
+    public void Show(IReadOnlyList<ResultRow> rows, IReadOnlyList<PhotoResultRow>? photos = null, IReadOnlyList<ChecklistItem>? checklist = null)
     {
         _groups.Children.Clear();
         photos ??= [];
+        checklist ??= [];
+        var items = checklist.ToLookup(i => i.ProjectId, Ids.Comparer);
         var projects = Services.WithStore(s => s.Projects()).ToDictionary(p => p.Id, Ids.Comparer);
         var references = rows.ToLookup(r => r.Entry.Reference.ProjectId, Ids.Comparer);
         var photoRows = photos.ToLookup(r => r.Entry.Photo.ProjectId, Ids.Comparer);
-        var projectIds = rows.Select(r => r.Entry.Reference.ProjectId).Concat(photos.Select(p => p.Entry.Photo.ProjectId)).Distinct(Ids.Comparer)
+        var projectIds = rows.Select(r => r.Entry.Reference.ProjectId).Concat(photos.Select(p => p.Entry.Photo.ProjectId)).Concat(checklist.Select(i => i.ProjectId)).Distinct(Ids.Comparer)
             .OrderBy(id => projects.TryGetValue(id, out var p) ? p.Name : "", NaturalComparer.Instance);
         foreach (var projectId in projectIds)
         {
@@ -56,6 +59,7 @@ internal sealed class ReferenceGroupsView : UserControl
             var counts = new List<string>();
             if (references[projectId].Any()) counts.Add(Words.Count(references[projectId].Count(), "reference"));
             if (photoRows[projectId].Any()) counts.Add(Words.Count(photoRows[projectId].Count(), "build photo"));
+            if (items[projectId].Any()) counts.Add(Words.Count(items[projectId].Count(), "checklist item"));
             var section = new StackPanel { Spacing = 6 };
             section.Children.Add(new TextBlock
             {
@@ -65,10 +69,12 @@ internal sealed class ReferenceGroupsView : UserControl
             var list = new ListView { SelectionMode = ListViewSelectionMode.Single, IsItemClickEnabled = true };
             foreach (var row in references[projectId]) list.Items.Add(Row(row));
             foreach (var row in photoRows[projectId]) list.Items.Add(PhotoRow(row));
+            foreach (var item in items[projectId]) list.Items.Add(ChecklistRow(item));
             list.ItemClick += async (_, e) =>
             {
                 if (e.ClickedItem is FrameworkElement { Tag: ResultRow row }) await Open(row.Entry);
                 else if (e.ClickedItem is FrameworkElement { Tag: PhotoResultRow photo }) Viewers.ImageViewerWindow.Show(Services, photo.Entry);
+                else if (e.ClickedItem is FrameworkElement { Tag: ChecklistItem item }) Services.ShowChecklist?.Invoke(item.ProjectId);
             };
             list.ContextRequested += List_ContextRequested;
             section.Children.Add(list);
@@ -85,7 +91,18 @@ internal sealed class ReferenceGroupsView : UserControl
     private void List_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
         var element = args.OriginalSource as DependencyObject;
-        while (element is not null && element is not FrameworkElement { Tag: ResultRow or PhotoResultRow }) element = VisualTreeHelper.GetParent(element);
+        while (element is not null && element is not FrameworkElement { Tag: ResultRow or PhotoResultRow or ChecklistItem }) element = VisualTreeHelper.GetParent(element);
+        if (element is FrameworkElement { Tag: ChecklistItem item } itemTarget)
+        {
+            args.Handled = true;
+            var itemMenu = new MenuFlyout();
+            var showIn = new MenuFlyoutItem { Text = "Show in Checklist" };
+            showIn.Click += (_, _) => Services.ShowChecklist?.Invoke(item.ProjectId);
+            itemMenu.Items.Add(showIn);
+            if (args.TryGetPosition(sender, out var itemAt)) itemMenu.ShowAt(sender, new FlyoutShowOptions { Position = itemAt });
+            else itemMenu.ShowAt(itemTarget);
+            return;
+        }
         if (element is FrameworkElement { Tag: PhotoResultRow photo } photoTarget)
         {
             args.Handled = true;
@@ -141,6 +158,26 @@ internal sealed class ReferenceGroupsView : UserControl
         };
         menu.Items.Add(edit);
         return menu;
+    }
+
+    /// <summary>A checklist item: its tick box and text, struck through when ticked. Opening it shows the project's checklist.</summary>
+    private FrameworkElement ChecklistRow(ChecklistItem item)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Padding = new Thickness(0, 6, 0, 6), Tag = item };
+        row.Children.Add(new FontIcon
+        {
+            Glyph = item.Done ? "\uE73A" : "\uE739", FontSize = 16,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        });
+        row.Children.Add(new TextBlock
+        {
+            Text = item.Text, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center,
+            TextDecorations = item.Done ? Windows.UI.Text.TextDecorations.Strikethrough : Windows.UI.Text.TextDecorations.None,
+            Foreground = (Brush)Application.Current.Resources[item.Done ? "TextFillColorTertiaryBrush" : "TextFillColorPrimaryBrush"],
+        });
+        ToolTipService.SetToolTip(row, "Show in Checklist");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, item.Done ? $"{item.Text}, done" : item.Text);
+        return row;
     }
 
     /// <summary>Its thumbnail, caption or date, "Build Photo · WIP" and its tags, then a line per matching box.</summary>
