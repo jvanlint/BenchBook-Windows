@@ -151,7 +151,7 @@ public class SchemaSevenTests
         using var library = new TestLibrary();
         using var store = library.OpenStore();
         var project = ProjectService.Create(store, new ProjectDraft { Name = "Sherman" });
-        var item = AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Road wheels", Type = "wheels", Material = "resin" });
+        var item = AftermarketService.Create(store, new AftermarketDraft { ProductName = "Road wheels", Type = "wheels", Material = "resin" }, project);
         var saved = store.ReadSnapshot().AftermarketItems.Single();
         Assert.Equal(("wheels", "resin"), (saved.Type, saved.Material));
         Assert.Equal("Wheels · Resin", AftermarketKinds.Description(saved));
@@ -169,7 +169,7 @@ public class SchemaSevenTests
         var item = new AftermarketItem
         {
             Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ProjectId = "p", ProductName = "x", Manufacturer = "",
-            Type = "hovercraft", Material = "unobtainium", Status = "considering",
+            Type = "hovercraft", Material = "unobtainium", Status = "bnib",
         };
         Assert.Equal("Other · Other", AftermarketKinds.Description(item));
         Assert.Equal(("hovercraft", "unobtainium"), (AftermarketDraft.From(item).Type, AftermarketDraft.From(item).Material));
@@ -182,12 +182,12 @@ public class SchemaSevenTests
         snapshot.AftermarketItems.Add(new AftermarketItem
         {
             Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ProjectId = "p", ProductName = "Barrel", Manufacturer = "RB",
-            Type = "guns", Material = "brass", Status = "inStash",
+            Type = "guns", Material = "brass", Status = "bnib",
         });
         snapshot.AftermarketItems.Add(new AftermarketItem
         {
             Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ProjectId = "p", ProductName = "Decals", Manufacturer = "",
-            Type = "decals", Status = "inStash",
+            Type = "decals", Status = "bnib",
         });
         var json = JsonSerializer.Serialize(snapshot, BackupJson.Options);
         var items = JsonNode.Parse(json)!["aftermarketItems"]!.AsArray();
@@ -205,8 +205,8 @@ public class SchemaSevenTests
         using var library = new TestLibrary();
         using var store = library.OpenStore();
         var project = ProjectService.Create(store, new ProjectDraft { Name = "Sherman" });
-        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Road wheels", Type = "wheels", Material = "resin" });
-        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Stars", Type = "decals" });
+        AftermarketService.Create(store, new AftermarketDraft { ProductName = "Road wheels", Type = "wheels", Material = "resin" }, project);
+        AftermarketService.Create(store, new AftermarketDraft { ProductName = "Stars", Type = "decals" }, project);
         var results = new LibrarySearch(store).Search(new SearchQuery("resin"));
         Assert.Equal(["Road wheels"], results.AftermarketItems.Select(i => i.ProductName));
     }

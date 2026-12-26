@@ -6,11 +6,13 @@ public sealed partial class LibraryStore
 {
     /// <summary>
     /// Saves an imported project in one transaction: deletes the project it
-    /// replaces (as deleting a project does, so its kits leave it), adds the
-    /// records, and moves kits already in the library into the project. All of
+    /// replaces (as deleting a project does, so its kits and parts leave it),
+    /// adds the records, and moves kits and parts already in the library into
+    /// the project. All of
     /// it, or none. Dates are kept as given.
     /// </summary>
-    internal void InsertImportedProject(string? replacedProjectId, LibrarySnapshot records, IReadOnlyCollection<string> kitsToJoin, string projectId)
+    internal void InsertImportedProject(string? replacedProjectId, LibrarySnapshot records, IReadOnlyCollection<string> kitsToJoin, string projectId,
+        IReadOnlyCollection<string>? partsToJoin = null)
     {
         records.Tidy();
         using var transaction = _connection.BeginTransaction();
@@ -36,6 +38,8 @@ public sealed partial class LibraryStore
         ChecklistTable.InsertAll(_connection, transaction, records.ChecklistItems);
         foreach (var kitId in kitsToJoin)
             Run("UPDATE kits SET projectId = $project WHERE id = $id", transaction, ("$project", projectId), ("$id", kitId));
+        foreach (var partId in partsToJoin ?? [])
+            Run("UPDATE aftermarket_items SET projectId = $project WHERE id = $id", transaction, ("$project", projectId), ("$id", partId));
         if (HasForeignKeyProblems(_connection, transaction))
             throw new InvalidOperationException("The imported records don't fit together.");
         transaction.Commit();

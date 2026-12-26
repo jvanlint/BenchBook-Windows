@@ -189,7 +189,7 @@ public static class Sample
                 new AftermarketItem
                 {
                     Id = Ids.New(), CreatedAt = Date, UpdatedAt = Date, ProjectId = project.Id, ProductName = "50th Anniversary 2015",
-                    Manufacturer = "Galaxy Models", Type = "decals", Status = "inStash", ImageAssetId = partPicture.Id,
+                    Manufacturer = "Galaxy Models", Type = "decals", Status = "bnib", ImageAssetId = partPicture.Id,
                     ProductUrl = "https://example.com/decals",
                 },
             ],

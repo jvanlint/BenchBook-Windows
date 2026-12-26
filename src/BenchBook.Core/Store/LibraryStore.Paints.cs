@@ -147,40 +147,42 @@ public sealed partial class LibraryStore
         }
     });
 
-    // MARK: Aftermarket items
+    // MARK: Aftermarket parts (a library catalogue from 13.0.0, #119)
 
+    /// <summary>The parts a project is using.</summary>
     public List<AftermarketItem> AftermarketItems(string projectId) =>
         AftermarketTable.ReadWhere(_connection, "projectId = $id", ("$id", projectId));
+
+    /// <summary>Every part in the catalogue.</summary>
+    public List<AftermarketItem> AllAftermarketItems() => AftermarketTable.ReadAll(_connection, null);
 
     public AftermarketItem? AftermarketItem(string id) =>
         AftermarketTable.ReadWhere(_connection, "id = $id", ("$id", id)).FirstOrDefault();
 
-    public void InsertAftermarketItem(AftermarketItem item) => RunInTransaction(t =>
+    /// <summary>
+    /// Saves parts as they are now, with any new picture's asset, in one
+    /// transaction. New parts are inserted; others are written over. Projects
+    /// in <paramref name="touched"/> are marked as updated, as adding a part to
+    /// a project or removing one does; editing a part alone doesn't.
+    /// </summary>
+    public void SaveAftermarketItems(IEnumerable<AftermarketItem> items, IEnumerable<string?>? touched = null, Asset? asset = null)
     {
-        AftermarketTable.InsertAll(_connection, t, [item]);
-        TouchProjects(t, [item.ProjectId]);
-    });
-
-    public bool UpdateAftermarketItem(AftermarketItem item)
-    {
-        var updated = false;
         RunInTransaction(t =>
         {
-            updated = AftermarketTable.Update(_connection, item, t);
-            if (updated) TouchProjects(t, [item.ProjectId]);
+            if (asset is not null) AssetsTable.InsertAll(_connection, t, [asset]);
+            foreach (var item in items)
+                if (!AftermarketTable.Update(_connection, item, t)) AftermarketTable.InsertAll(_connection, t, [item]);
+            if (touched is not null) TouchProjects(t, touched);
         });
-        return updated;
     }
 
-    /// <summary>Saves a picture's asset and points the item at it, in one transaction.</summary>
-    public void SetAftermarketImage(AftermarketItem item, Asset? asset) => RunInTransaction(t =>
+    /// <summary>Saves parts inside another save, as a project's status change does.</summary>
+    internal void SaveAftermarketItems(SqliteTransaction transaction, IEnumerable<AftermarketItem> items)
     {
-        if (asset is not null) AssetsTable.InsertAll(_connection, t, [asset]);
-        AftermarketTable.Update(_connection, item, t);
-        TouchProjects(t, [item.ProjectId]);
-    });
+        foreach (var item in items) AftermarketTable.Update(_connection, item, transaction);
+    }
 
-    /// <summary>Deletes items. Returns the picture assets they used, so unused files can be tidied.</summary>
+    /// <summary>Deletes parts. As for kits, their projects' dates don't change. Returns the picture assets they used.</summary>
     public List<string> DeleteAftermarketItems(IReadOnlyCollection<string> ids)
     {
         var assets = new List<string>();
@@ -188,7 +190,6 @@ public sealed partial class LibraryStore
         {
             foreach (var id in ids)
             {
-                TouchProjects(t, [Scalar("SELECT projectId FROM aftermarket_items WHERE id = $id", t, id)]);
                 using var command = _connection.CreateCommand();
                 command.Transaction = t;
                 command.CommandText = "DELETE FROM aftermarket_items WHERE id = $id RETURNING imageAssetId";

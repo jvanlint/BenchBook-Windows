@@ -38,10 +38,10 @@ public class StoreTests
         Assert.Empty(after.VideoMoments);
         Assert.Empty(after.Markups);
         Assert.Empty(after.ProjectPaints);
-        Assert.Empty(after.AftermarketItems);
         Assert.Empty(after.BuildPhotos);
         Assert.Empty(after.BuildPhotoTags);
-        // Kits stay in the catalogue, in no project; mixes and their recipes stay.
+        // Kits and aftermarket parts stay in their catalogues, in no project (#119); mixes and their recipes stay.
+        Assert.Null(Assert.Single(after.AftermarketItems).ProjectId);
         Assert.Equal(2, after.Kits.Count);
         Assert.All(after.Kits, k => Assert.Null(k.ProjectId));
         Assert.Equal(3, after.Paints.Count);

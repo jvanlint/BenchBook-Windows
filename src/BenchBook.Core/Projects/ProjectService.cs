@@ -100,7 +100,9 @@ public static class ProjectService
         project.UpdatedAt = now;
         // In Progress makes the project's BNIB and Opened kits WIP; Completed makes them Built.
         var kits = statusChanged ? store.ProjectKits(project.Id).Where(k => Kits.KitRules.Follow(k, project.Status, now)).ToList() : [];
-        if (!store.UpdateProject(project, kits)) throw new ProjectException("This project no longer exists.");
+        // Its owned aftermarket parts follow in the same way (#119).
+        var parts = statusChanged ? store.AftermarketItems(project.Id).Where(i => Paints.AftermarketService.Follow(i, project.Status, now)).ToList() : [];
+        if (!store.UpdateProject(project, kits, parts)) throw new ProjectException("This project no longer exists.");
         return project;
     }
 
@@ -178,10 +180,10 @@ public static class ProjectService
         Update(store, project, ProjectDraft.From(project) with { Status = status });
 
     /// <summary>
-    /// Deletes the project with its references, image notes, markups, paint list,
-    /// aftermarket parts and build photos, then the posters and stored files
-    /// nothing else uses. Kits stay in the catalogue, in no project. Catalogue
-    /// paints, ownership and tags are kept.
+    /// Deletes the project with its references, image notes, markups, paint list
+    /// and build photos, then the posters and stored files nothing else uses.
+    /// Kits and aftermarket parts stay in their catalogues, in no project.
+    /// Catalogue paints, ownership and tags are kept.
     /// </summary>
     public static void Delete(LibraryStore store, LibraryLocation location, Project project)
     {
@@ -204,12 +206,18 @@ public static class ProjectService
 
     /// <summary>
     /// The confirmation's message, e.g. "Its 12 references, 3 image notes and
-    /// 2 aftermarket parts will be deleted. Paints in your catalogue and your tags
-    /// are kept. This can't be undone."
+    /// 5 build photos will be deleted. Its kits stay in your Kits catalogue, not
+    /// in a project. Paints in your catalogue and your tags are kept. This can't be undone."
     /// </summary>
     public static string DeletionMessage(ProjectContents contents)
     {
-        const string kept = "Paints in your catalogue and your tags are kept. This can't be undone.";
+        var kept = (contents.Kits > 0, contents.AftermarketItems > 0) switch
+        {
+            (true, false) => "Its kits stay in your Kits catalogue, not in a project. ",
+            (false, true) => "Its aftermarket parts stay in your Aftermarket catalogue, not in a project. ",
+            (true, true) => "Its kits and aftermarket parts stay in your catalogues, not in a project. ",
+            _ => "",
+        } + "Paints in your catalogue and your tags are kept. This can't be undone.";
         var parts = new List<string>();
         void Add(long count, string singular, string plural, string suffix = "")
         {
@@ -219,7 +227,6 @@ public static class ProjectService
         Add(contents.ImageNotes, "image note", "image notes");
         Add(contents.PdfMarkups, "PDF markup", "PDF markups");
         Add(contents.ProjectPaints, "paint", "paints", " from its paint list");
-        Add(contents.AftermarketItems, "aftermarket part", "aftermarket parts");
         Add(contents.BuildPhotos, "build photo", "build photos");
         if (parts.Count == 0) return $"The project is empty. {kept}";
         var list = parts.Count == 1 ? parts[0] : $"{string.Join(", ", parts[..^1])} and {parts[^1]}";

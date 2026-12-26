@@ -40,6 +40,16 @@ public sealed class ShoppingList
         public string Title => string.Join(" · ", new[] { $"{Kit.Brand} {Kit.Name}", Kit.Scale ?? "", Kit.Number ?? "" }.Where(s => s.Length > 0));
     }
 
+    /// <summary>A needed aftermarket part and the project it's for (#119).</summary>
+    public sealed record PartItem(AftermarketItem Part, string Project)
+    {
+        /// <summary>e.g. "Eduard Seat belts · 1:48 · FE1234".</summary>
+        public string Title => string.Join(" · ", new[] { AftermarketKinds.DisplayName(Part), Part.Scale ?? "", Part.ProductNumber ?? "" }.Where(s => s.Length > 0));
+
+        /// <summary>e.g. "Eduard · Seats · 1:48 · FE1234".</summary>
+        public string Detail => string.Join(" · ", new[] { Part.Manufacturer, AftermarketKinds.TypeName(Part.Type), Part.Scale ?? "", Part.ProductNumber ?? "" }.Where(s => s.Length > 0));
+    }
+
     public const string UnchosenHeading = "No Paint Chosen";
 
     public ShoppingList(LibraryStore store)
@@ -79,6 +89,13 @@ public sealed class ShoppingList
             .Select(k => new KitItem(k, projects[k.ProjectId!].Name))
             .ToList();
 
+        // Needed parts: the same, after the kits.
+        Parts = store.AllAftermarketItems().Where(i => AftermarketKinds.IsNeeded(i, projects))
+            .OrderBy(i => projects[i.ProjectId!].Name, NaturalComparer.Instance)
+            .ThenBy(i => i.Manufacturer, NaturalComparer.Instance).ThenBy(i => i.ProductName, NaturalComparer.Instance).ThenBy(i => i.CreatedAt)
+            .Select(i => new PartItem(i, projects[i.ProjectId!].Name))
+            .ToList();
+
         // Brands with the same folded name go together, shown with the most common spelling.
         var names = PaintFilterOption.For(items.Select(i => i.Paint.Brand)).ToDictionary(o => o.Key, o => o.Name, StringComparer.Ordinal);
         Groups = items.GroupBy(i => PaintIdentity.Words(i.Paint.Brand))
@@ -95,6 +112,9 @@ public sealed class ShoppingList
     /// <summary>Needed kits, by project, then brand and name.</summary>
     public IReadOnlyList<KitItem> Kits { get; }
 
+    /// <summary>Needed aftermarket parts, by project, then brand and name.</summary>
+    public IReadOnlyList<PartItem> Parts { get; }
+
     /// <summary>Brands by name; each brand's paints by code.</summary>
     public IReadOnlyList<BrandGroup> Groups { get; }
 
@@ -103,19 +123,20 @@ public sealed class ShoppingList
 
     public IEnumerable<Item> Items => Groups.SelectMany(g => g.Items);
     public int PaintCount => Items.Count();
-    public bool IsEmpty => Kits.Count == 0 && Groups.Count == 0 && Unchosen.Count == 0;
+    public bool IsEmpty => Kits.Count == 0 && Parts.Count == 0 && Groups.Count == 0 && Unchosen.Count == 0;
 
-    /// <summary>What the sidebar badge counts: paints to buy and needed kits.</summary>
-    public int BadgeCount => PaintCount + Kits.Count;
+    /// <summary>What the sidebar badge counts: paints to buy, needed kits and needed parts.</summary>
+    public int BadgeCount => PaintCount + Kits.Count + Parts.Count;
     public int ProjectCount => Items.SelectMany(i => i.Uses.Select(u => u.Project)).Distinct().Count();
 
-    /// <summary>e.g. "1 kit · 9 paints for 3 projects · 2 colours without paint".</summary>
+    /// <summary>e.g. "1 kit · 2 aftermarket parts · 9 paints for 3 projects · 2 colours without paint".</summary>
     public string Summary
     {
         get
         {
             var parts = new List<string>();
             if (Kits.Count > 0) parts.Add(Count(Kits.Count, "kit"));
+            if (Parts.Count > 0) parts.Add($"{Parts.Count:N0} aftermarket {(Parts.Count == 1 ? "part" : "parts")}");
             if (PaintCount > 0) parts.Add($"{Count(PaintCount, "paint")} for {Count(ProjectCount, "project")}");
             if (Unchosen.Count > 0) parts.Add($"{Count(Unchosen.Count, "colour")} without paint");
             return string.Join(" · ", parts);
@@ -126,8 +147,8 @@ public sealed class ShoppingList
     /// <param name="date">The date as the user reads it, e.g. "13 November 2026".</param>
     public string Text(string date)
     {
-        // With needed kits, it's a "Shopping List" and they come first.
-        var lines = new List<string> { Kits.Count > 0 ? "Shopping List" : "Paint Shopping List", $"{date} · {Summary}" };
+        // With needed kits or parts, it's a "Shopping List" and they come first.
+        var lines = new List<string> { Kits.Count + Parts.Count > 0 ? "Shopping List" : "Paint Shopping List", $"{date} · {Summary}" };
         if (Kits.Count > 0)
         {
             lines.Add("");
@@ -136,6 +157,16 @@ public sealed class ShoppingList
             {
                 lines.Add("☐ " + kit.Title);
                 lines.Add("    " + kit.Project);
+            }
+        }
+        if (Parts.Count > 0)
+        {
+            lines.Add("");
+            lines.Add("Aftermarket");
+            foreach (var part in Parts)
+            {
+                lines.Add("☐ " + part.Title);
+                lines.Add("    " + part.Project);
             }
         }
         foreach (var group in Groups)

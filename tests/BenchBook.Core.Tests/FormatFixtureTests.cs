@@ -25,6 +25,21 @@ public class FormatFixtureTests
     private static JsonObject Expected(string set, string name) =>
         JsonNode.Parse(File.ReadAllText(FixturePath(set, name)))!.AsObject();
 
+    /// <summary>
+    /// What a set's records become once read: an older set's are upgraded, as
+    /// the app upgrades them when it opens the file (aftermarket parts from
+    /// before 13.0.0 are converted, #119). The fixtures hold them as written.
+    /// </summary>
+    private static JsonObject Upgraded(JsonObject expected)
+    {
+        var records = expected["records"]!.AsObject();
+        var library = new JsonObject { ["schemaVersion"] = (string)expected["schemaVersion"]! };
+        foreach (var (table, rows) in records) library[table] = rows!.DeepClone();
+        SchemaUpgrades.Upgrade(library);
+        foreach (var (table, _) in records.ToList()) records[table] = library[table]!.DeepClone();
+        return expected;
+    }
+
     [Fact]
     public void ThereIsASetForTheCurrentSchema() =>
         Assert.True(Directory.Exists(Path.Combine(Folder, LibrarySnapshot.CurrentSchemaVersion)));
@@ -39,7 +54,7 @@ public class FormatFixtureTests
         {
             var expected = Expected(set, "project.expected.json");
             Assert.True(file.Manifest.IncludesPersonalDetails);
-            Compare(expected, file.Records);
+            Compare(Upgraded(expected), file.Records);
         }
         finally
         {
@@ -63,7 +78,7 @@ public class FormatFixtureTests
             file.Discard();
         }
         using (var store = library.OpenStore())
-            Compare(Expected(set, "project.expected.json"), store.ReadSnapshot());
+            Compare(Upgraded(Expected(set, "project.expected.json")), store.ReadSnapshot());
         // Every file the records use is there with the right checksum.
         using (var store = library.OpenStore())
             foreach (var asset in store.ReadSnapshot().Assets)
@@ -81,7 +96,7 @@ public class FormatFixtureTests
         LibraryRestore.Schedule(library.Location, prepared.Manifest, processId: 0);
         Assert.IsType<RestoreOutcome.Restored>(LibraryRestore.FinishPending(library.Location, _ => true));
         using var store = library.OpenStore();
-        Compare(Expected(set, "backup.expected.json"), store.ReadSnapshot());
+        Compare(Upgraded(Expected(set, "backup.expected.json")), store.ReadSnapshot());
     }
 
     /// <summary>For the current schema: import, export again, and the records and files are the same.</summary>

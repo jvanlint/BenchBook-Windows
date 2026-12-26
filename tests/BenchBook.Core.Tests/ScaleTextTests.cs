@@ -62,12 +62,25 @@ public class ScaleTextTests
     }
 
     [Fact]
-    public void AnAftermarketPartsScaleOrFitsIsTidiedAtTheStart()
+    public void AnAftermarketPartsScaleIsTidied()
     {
         using var library = new TestLibrary();
         using var store = library.OpenStore();
-        var project = ProjectService.Create(store, new ProjectDraft { Name = "F-16C" });
-        var item = AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Seatbelts", ScaleCompatibility = "48, Tamiya F-16C" });
-        Assert.Equal("1:48, Tamiya F-16C", item.ScaleCompatibility);
+        var item = AftermarketService.Create(store, new AftermarketDraft { ProductName = "Seatbelts", Scale = "48", Fits = "Tamiya F-16C" });
+        Assert.Equal(("1:48", "Tamiya F-16C"), (item.Scale, item.Fits));
     }
+
+    // From the Mac's ScaleTextTests (#119).
+    [Theory]
+    [InlineData("1:48, Tamiya F-16C", "1:48", "Tamiya F-16C")]
+    [InlineData("48, Tamiya F-16C", "1:48", "Tamiya F-16C")]
+    [InlineData("1/48 Tamiya F-16C", "1:48", "Tamiya F-16C")]
+    [InlineData("1:48", "1:48", null)]
+    [InlineData("48", "1:48", null)]
+    [InlineData("Tamiya F-16C", null, "Tamiya F-16C")]
+    [InlineData("2 sets", null, "2 sets")]
+    [InlineData("1:48 - Tamiya", "1:48", "Tamiya")]
+    [InlineData("", null, null)]
+    public void AnOldScaleOrFitsSplitsAtItsFirstComma(string text, string? scale, string? rest) =>
+        Assert.Equal((scale, rest), ScaleText.Split(text));
 }

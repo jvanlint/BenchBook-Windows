@@ -212,6 +212,13 @@ public static class ProjectExporter
         foreach (var item in InOrder(library.AftermarketItems.Where(a => Mine(a.ProjectId))))
         {
             if (item.ImageAssetId is not null) assetIds.Add(item.ImageAssetId);
+            // Part prices go only with personal details, as kit prices do (#119).
+            if (!includePersonalDetails)
+            {
+                item.PricePaid = null;
+                item.SalePrice = null;
+                item.ForSale = false;
+            }
             records.AftermarketItems.Add(item);
         }
 

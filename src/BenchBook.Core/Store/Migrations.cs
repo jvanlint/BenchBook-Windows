@@ -348,6 +348,46 @@ internal static class Migrations
         );
         CREATE INDEX checklist_items_project ON checklist_items(projectId);
         """),
+
+        // 9: library schema 13.0.0. The Aftermarket catalogue (#39, BenchBook#119).
+        // Parts gain the kit fields, Scale and Fits, and may be in no project:
+        // deleting a project leaves its parts. SQLite can't make a column
+        // optional, so the table is made again. Old statuses are converted in code.
+        new("13.0.0", """
+        CREATE TABLE aftermarket_items_13 (
+            id TEXT PRIMARY KEY NOT NULL,
+            createdAt TEXT NOT NULL,
+            updatedAt TEXT NOT NULL,
+            -- Deleting the project leaves the part, in no project.
+            projectId TEXT REFERENCES projects(id) ON DELETE SET NULL,
+            productName TEXT NOT NULL,
+            manufacturer TEXT NOT NULL,
+            productNumber TEXT,
+            type TEXT NOT NULL,
+            material TEXT,
+            status TEXT NOT NULL,
+            scaleCompatibility TEXT,
+            scale TEXT,
+            fits TEXT,
+            owned INTEGER NOT NULL,
+            rating INTEGER,
+            pricePaid TEXT,
+            forSale INTEGER NOT NULL,
+            salePrice TEXT,
+            productUrl TEXT,
+            notes TEXT,
+            imageAssetId TEXT REFERENCES assets(id) ON DELETE RESTRICT
+        );
+        INSERT INTO aftermarket_items_13 (id, createdAt, updatedAt, projectId, productName, manufacturer, productNumber,
+            type, material, status, scaleCompatibility, owned, forSale, productUrl, notes, imageAssetId)
+        SELECT id, createdAt, updatedAt, projectId, productName, manufacturer, productNumber,
+            type, material, status, scaleCompatibility, 1, 0, productUrl, notes, imageAssetId
+        FROM aftermarket_items ORDER BY rowid;
+        DROP TABLE aftermarket_items;
+        ALTER TABLE aftermarket_items_13 RENAME TO aftermarket_items;
+        CREATE INDEX aftermarket_items_project ON aftermarket_items(projectId);
+        CREATE INDEX aftermarket_items_asset ON aftermarket_items(imageAssetId);
+        """, UpgradeTo13),
     ];
 
     public static int Latest => Steps.Count;
@@ -392,6 +432,33 @@ internal static class Migrations
         foreach (var (id, standard) in rows)
             Run(connection, transaction, "UPDATE project_paints SET standardSystem = $s, standard = $c WHERE id = $id",
                 ("$s", standard?.SystemRaw ?? ""), ("$c", standard is { Code.Length: > 0 } ? standard.Code : null), ("$id", id));
+    }
+
+    /// <summary>
+    /// Converts each part's old status, "Scale or Fits" and notes as in
+    /// behaviour.md, "Upgrading from schema 12". A Not using part leaves its
+    /// project. Dates don't change.
+    /// </summary>
+    private static void UpgradeTo13(SqliteConnection connection, SqliteTransaction transaction)
+    {
+        var parts = new List<(string Id, Paints.AftermarketUpgrade.Converted Converted)>();
+        Read(connection, transaction, """
+            SELECT a.id, a.status, a.scaleCompatibility, a.notes, p.name
+            FROM aftermarket_items a LEFT JOIN projects p ON p.id = a.projectId
+            """, reader =>
+        {
+            if (Paints.AftermarketUpgrade.Convert(reader.GetString(1), Text(reader, 2), Text(reader, 3), Text(reader, 4)) is { } converted)
+                parts.Add((reader.GetString(0), converted));
+        });
+        foreach (var (id, c) in parts)
+            Run(connection, transaction, """
+                UPDATE aftermarket_items SET owned = $owned, status = $status, scale = $scale, fits = $fits, notes = $notes,
+                    projectId = CASE WHEN $leaves THEN NULL ELSE projectId END
+                WHERE id = $id
+                """,
+                ("$owned", c.Owned ? 1 : 0), ("$status", c.Status), ("$scale", c.Scale), ("$fits", c.Fits), ("$notes", c.Notes),
+                ("$leaves", c.LeavesProject ? 1 : 0), ("$id", id));
+        Run(connection, transaction, "UPDATE aftermarket_items SET scaleCompatibility = NULL");
     }
 
     private static string? Text(SqliteDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);

@@ -58,7 +58,7 @@ internal sealed partial class ShoppingListPage : Page
             empty.Children.Add(new TextBlock { Text = "Nothing to Buy", Style = (Style)Application.Current.Resources["SubtitleTextBlockStyle"], HorizontalAlignment = HorizontalAlignment.Center });
             empty.Children.Add(new TextBlock
             {
-                Text = "Kits and paints you don't own that a project needs appear here, with colours that have no paint chosen yet. Completed projects aren't included.",
+                Text = "Kits, aftermarket parts and paints you don't own that a project needs appear here, with colours that have no paint chosen yet. Completed projects aren't included.",
                 TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
                 Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
             });
@@ -70,6 +70,11 @@ internal sealed partial class ShoppingListPage : Page
         {
             var section = Section("Kits");
             foreach (var kit in _list.Kits) section.Children.Add(KitRow(kit));
+        }
+        if (_list.Parts.Count > 0)
+        {
+            var section = Section("Aftermarket");
+            foreach (var part in _list.Parts) section.Children.Add(PartRow(part));
         }
         foreach (var group in _list.Groups)
         {
@@ -156,7 +161,47 @@ internal sealed partial class ShoppingListPage : Page
         return row;
     }
 
-    /// <summary>A needed kit has been bought: it's owned, BNIB, and leaves the list.</summary>
+/// <summary>A needed part, laid out like a kit (#119).</summary>
+    private Grid PartRow(ShoppingList.PartItem item)
+    {
+        var part = item.Part;
+        var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(0, 4, 0, 4), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        TableRows.Columns(row, "32", "40", "1*");
+        var bought = new CheckBox { MinWidth = 0, Padding = new Thickness(0) };
+        ToolTipService.SetToolTip(bought, "Mark as bought: it's owned, BNIB, and off the list");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(bought, $"Mark {part.ProductName} as Bought");
+        bought.Click += (_, _) => MarkPartBought(part);
+        TableRows.Cell(row, bought, 0);
+        TableRows.Cell(row, KitViews.Picture(_services, part.ImageAssetId, 36), 1);
+        var text = TableRows.TwoLines(part.ProductName, item.Detail);
+        text.Children.Add(TableRows.Text(item.Project, secondary: true));
+        TableRows.Cell(row, text, 2);
+
+        var menu = new MenuFlyout();
+        var mark = new MenuFlyoutItem { Text = "Mark as Bought" };
+        mark.Click += (_, _) => MarkPartBought(part);
+        menu.Items.Add(mark);
+        var show = new MenuFlyoutItem { Text = "Show in Aftermarket" };
+        show.Click += (_, _) => _services.ShowPart?.Invoke(part.Id);
+        menu.Items.Add(show);
+        if (part.ProjectId is { } projectId)
+        {
+            var project = new MenuFlyoutItem { Text = "Show Project" };
+            project.Click += (_, _) => _services.ShowProject?.Invoke(projectId);
+            menu.Items.Add(project);
+        }
+        row.ContextFlyout = menu;
+        return row;
+    }
+
+    private void MarkPartBought(BenchBook.Core.Model.AftermarketItem part)
+    {
+        _services.WithStore(s => { AftermarketService.MarkBought(s, new[] { part }); return 0; });
+        _services.NotifyLibraryChanged();
+        Load();
+    }
+
+        /// <summary>A needed kit has been bought: it's owned, BNIB, and leaves the list.</summary>
     private void MarkBought(BenchBook.Core.Model.Kit kit)
     {
         _services.WithStore(s => { KitService.MarkBought(s, new[] { kit }); return 0; });

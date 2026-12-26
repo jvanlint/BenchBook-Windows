@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below are being brought across one by one (#35 to #39):
+Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have been brought across (#35 to #39):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -292,6 +292,21 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below are b
   ticked items keep their places. Blank items are dropped when files are
   read. Search lists items last under their project; opening one shows the
   project with the panel open (`AppServices.ShowChecklist`).
+- **Done:** the Aftermarket catalogue, schema 13.0.0 (#39, Mac #119;
+  migration step 9, `Core\Paints\AftermarketService.cs`,
+  `Views\AftermarketPage.cs`, `Views\AftermarketViews.cs`). Parts are a
+  catalogue like kits: optional project (`ON DELETE SET NULL`), owned, a kit
+  status, rating, prices, scale and fits. Step 9 rebuilds
+  `aftermarket_items`, then converts the old statuses in code
+  (`AftermarketUpgrade`, also in `SchemaUpgrades` for files below 13.0.0):
+  "Ordered" or "Not used for X" go at the end of the notes. Older fixture
+  sets are compared after `SchemaUpgrades`, as Windows upgrades them when it
+  opens a file. The sidebar's Aftermarket item sits between Kits and Paints;
+  the project's tab has Add from Aftermarket… and New Part…, and Delete
+  there only removes from the project. Kit CSV import brings in parts too
+  (`StashRowKind`), from either screen. Deleting a project keeps its kits
+  and parts. The Shopping List has an Aftermarket section after Kits.
+  Hidden catalogue columns are `Settings.HiddenPartColumns`.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

@@ -29,6 +29,30 @@ public static class ScaleText
     }
 
     /// <summary>
+    /// Splits an old "Scale or Fits" (#119) into a scale and the rest: "1:48,
+    /// Tamiya F-16C" or "1/48 Tamiya F-16C" give "1:48" and "Tamiya F-16C";
+    /// "48" gives "1:48" alone. Text that doesn't start with a scale is all
+    /// rest. A bare number only counts before a comma or alone, so "2 sets"
+    /// stays as it is.
+    /// </summary>
+    public static (string? Scale, string? Remainder) Split(string? text)
+    {
+        var trimmed = (text ?? "").Trim();
+        if (trimmed.Length == 0) return (null, null);
+        if (Ratio(trimmed) is { } whole) return (whole, null);
+        static string? Rest(string text) => text.Trim(',', ';', '-', '–', '—', ' ', '\t') is { Length: > 0 } kept ? kept.Trim() : null;
+        var comma = trimmed.IndexOf(',');
+        if (comma >= 0 && Ratio(trimmed[..comma].Trim()) is { } scale) return (scale, Rest(trimmed[(comma + 1)..]));
+        if (trimmed.Any(char.IsWhiteSpace))
+        {
+            var space = Array.FindIndex(trimmed.ToCharArray(), char.IsWhiteSpace);
+            var first = trimmed[..space];
+            if (first.Any(c => c is ':' or '/') && Ratio(first) is { } leading) return (leading, Rest(trimmed[space..]));
+        }
+        return (null, trimmed);
+    }
+
+    /// <summary>
     /// "1:n" for a bare whole number n, or "1/n" or "1:n" with any spaces; null
     /// for anything else. Zero and leading zeros aren't scales.
     /// </summary>

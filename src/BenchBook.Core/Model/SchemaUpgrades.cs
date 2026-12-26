@@ -64,6 +64,29 @@ public static class SchemaUpgrades
             foreach (var item in Objects(library, "aftermarketItems"))
                 if (Text(item, "type") == "cockpit") item["type"] = "interior";
         }
+        if (version < new Version(13, 0, 0))
+        {
+            // The Aftermarket catalogue (#119): old statuses and "Scale or Fits" are converted.
+            var projects = Objects(library, "projects")
+                .Where(p => Text(p, "id").Length > 0)
+                .GroupBy(p => Text(p, "id"), Ids.Comparer)
+                .ToDictionary(g => g.Key, g => Text(g.First(), "name"), Ids.Comparer);
+            foreach (var item in Objects(library, "aftermarketItems"))
+            {
+                var projectId = Text(item, "projectId");
+                var converted = Paints.AftermarketUpgrade.Convert(Text(item, "status"), Text(item, "scaleCompatibility"),
+                    Text(item, "notes"), projects.TryGetValue(projectId, out var name) ? name : null);
+                item.Remove("scaleCompatibility");
+                if (converted is null) continue;
+                item["owned"] = converted.Owned;
+                item["status"] = converted.Status;
+                if (Text(item, "scale").Length == 0) Set(item, "scale", converted.Scale);
+                Set(item, "fits", converted.Fits);
+                Set(item, "notes", converted.Notes);
+                if (converted.LeavesProject) item.Remove("projectId");
+                if (item["forSale"] is null) item["forSale"] = false;
+            }
+        }
         if (TryParse(LibrarySnapshot.CurrentSchemaVersion, out var current) && version < current)
             library["schemaVersion"] = LibrarySnapshot.CurrentSchemaVersion;
     }

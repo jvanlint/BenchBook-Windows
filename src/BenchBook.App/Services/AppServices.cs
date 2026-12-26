@@ -160,6 +160,9 @@ public sealed class AppServices : IDisposable, IStoreAccess
     /// <summary>Shows a kit on the Kits screen. Set by the window.</summary>
     public Action<string>? ShowKit { get; set; }
 
+    /// <summary>Shows a part on the Aftermarket screen, by part id (#119). Set by the window.</summary>
+    public Action<string>? ShowPart { get; set; }
+
     /// <summary>Shows the welcome (Settings › About › Welcome to BenchBook). Set by the window.</summary>
     public Func<Task>? ShowWelcome { get; set; }
 

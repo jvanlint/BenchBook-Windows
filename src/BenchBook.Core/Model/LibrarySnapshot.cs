@@ -4,7 +4,7 @@ namespace BenchBook.Core.Model;
 public sealed class LibrarySnapshot
 {
     /// <summary>The data model version this app reads and writes (library-format.md, "Compatibility").</summary>
-    public const string CurrentSchemaVersion = "12.0.0";
+    public const string CurrentSchemaVersion = "13.0.0";
 
     public string SchemaVersion { get; set; } = CurrentSchemaVersion;
     public List<Project> Projects { get; set; } = [];
@@ -135,7 +135,7 @@ public sealed class LibrarySnapshot
         }
         foreach (var item in AftermarketItems)
         {
-            Link("aftermarket item", item.Id, item.ProjectId, projects);
+            Link("aftermarket item", item.Id, item.ProjectId, projects, optional: true);
             Link("aftermarket item", item.Id, item.ImageAssetId, assets, optional: true);
             if (string.IsNullOrWhiteSpace(item.ProductName)) problems.Add($"The aftermarket item {item.Id} has no name.");
         }

@@ -110,6 +110,7 @@ public sealed partial class MainWindow : Window
             });
         };
         services.ShowKit = ShowKit;
+        services.ShowPart = ShowPart;
         services.ShowWelcome = ShowWelcome;
         services.NewProjectFromKit = kit => _ = NewProject(kit.Name, new[] { kit });
 
@@ -181,6 +182,7 @@ public sealed partial class MainWindow : Window
 
         Navigation.MenuItems.Add(new NavigationViewItemHeader { Content = "Library" });
         Navigation.MenuItems.Add(Item("Kits", "\uE7B8", "kits"));
+        Navigation.MenuItems.Add(Item("Aftermarket", "\uEA86", "aftermarket"));
         Navigation.MenuItems.Add(Item("Paints", "\uE790", "paints"));
         Navigation.MenuItems.Add(Item("Shopping List", "\uE7BF", "shopping"));
         Navigation.MenuItems.Add(Item("Tags", "\uE8EC", "tags"));
@@ -633,7 +635,7 @@ public sealed partial class MainWindow : Window
     private void UpdateShoppingCount()
     {
         if (Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == "shopping") is not { } item) return;
-        // Paints to buy and needed kits.
+        // Paints to buy, and needed kits and parts.
         var count = _services.WithStore(s => new BenchBook.Core.Paints.ShoppingList(s).BadgeCount);
         item.InfoBadge = count > 0 ? new InfoBadge { Value = count } : null;
         AutomationName(item, count > 0 ? $"Shopping List, {count:N0} {(count == 1 ? "thing" : "things")} to buy" : "Shopping List");
@@ -652,6 +654,22 @@ public sealed partial class MainWindow : Window
             return;
         }
         _kitToShow = kitId;
+        Navigation.SelectedItem = item;
+    }
+
+    private string? _partToShow;
+
+    /// <summary>Shows a part on the Aftermarket screen, e.g. from a project's Aftermarket tab.</summary>
+    private void ShowPart(string partId)
+    {
+        EndSearch();
+        if (Navigation.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == "aftermarket") is not { } item) return;
+        if (ReferenceEquals(Navigation.SelectedItem, item))
+        {
+            ContentFrame.Content = new AftermarketPage(_services, partId);
+            return;
+        }
+        _partToShow = partId;
         Navigation.SelectedItem = item;
     }
 
@@ -933,6 +951,10 @@ public sealed partial class MainWindow : Window
             case "kits":
                 ContentFrame.Content = new KitsPage(_services, _kitToShow);
                 _kitToShow = null;
+                break;
+            case "aftermarket":
+                ContentFrame.Content = new AftermarketPage(_services, _partToShow);
+                _partToShow = null;
                 break;
             case "paints":
                 ContentFrame.Content = new PaintsPage(_services, _paintToShow);

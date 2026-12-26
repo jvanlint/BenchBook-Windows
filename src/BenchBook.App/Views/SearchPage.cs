@@ -179,37 +179,46 @@ internal sealed partial class SearchPage : Page
         return row;
     }
 
-    /// <summary>An aftermarket part. Click shows it in its project; right-click: Edit Part…, Show in Project.</summary>
+    /// <summary>
+    /// An aftermarket part (#119): its picture, name, and type, scale, fits and project.
+    /// Double-click edits it; right-click: Edit Part…, Show in Aftermarket, Show Project.
+    /// </summary>
     private Grid PartRow(BenchBook.Core.Model.AftermarketItem item)
     {
-        var row = new Grid { Padding = new Thickness(0, 2, 0, 2), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
-        TableRows.Columns(row, "Auto", "1*");
-        row.ColumnSpacing = 8;
-        var link = new HyperlinkButton { Content = item.ProductName, Padding = new Thickness(0, 2, 0, 2) };
-        ToolTipService.SetToolTip(link, "Show in Project");
-        link.Click += (_, _) => _services.ShowAftermarket?.Invoke(item.ProjectId);
-        TableRows.Cell(row, link, 0);
-        var details = string.Join(" · ", new[] { item.Manufacturer, BenchBook.Core.Paints.AftermarketKinds.Description(item) }.Where(s => !string.IsNullOrEmpty(s)));
-        TableRows.Cell(row, Secondary(details), 1);
+        var row = new Grid { ColumnSpacing = 10, Padding = new Thickness(0, 2, 0, 2), Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+        TableRows.Columns(row, "40", "1*");
+        TableRows.Cell(row, KitViews.Picture(_services, item.ImageAssetId, 36), 0);
+        var project = item.ProjectId is { } projectId ? _services.WithStore(s => s.Project(projectId)) : null;
+        var details = string.Join(" · ", new[]
+        {
+            BenchBook.Core.Paints.AftermarketKinds.TypeName(item.Type), item.Scale, item.Fits is { } fits ? $"fits {fits}" : null, project?.Name,
+        }.Where(t => !string.IsNullOrWhiteSpace(t)));
+        var text = TableRows.TwoLines(BenchBook.Core.Paints.AftermarketKinds.DisplayName(item), details);
+        if (item.Notes is { } notes) text.Children.Add(Secondary(notes));
+        TableRows.Cell(row, text, 1);
 
+        async Task Edit()
+        {
+            if (await AftermarketViews.Edit(XamlRoot, _services, item) is null) return;
+            _services.NotifyLibraryChanged();
+            Show(_query, _tags);
+        }
         var menu = new MenuFlyout();
         var edit = new MenuFlyoutItem { Text = "Edit Part…", Icon = new SymbolIcon(Symbol.Edit) };
-        edit.Click += async (_, _) =>
-        {
-            if (_services.WithStore(s => s.Project(item.ProjectId)) is not { } project) return;
-            var dialog = new AftermarketEditorDialog(_services, project, item) { XamlRoot = XamlRoot };
-            if (await dialog.ShowAsync() == ContentDialogResult.Primary)
-            {
-                _services.NotifyLibraryChanged();
-                Show(_query, _tags);
-            }
-        };
+        edit.Click += async (_, _) => await Edit();
         menu.Items.Add(edit);
-        var show = new MenuFlyoutItem { Text = "Show in Project" };
-        show.Click += (_, _) => _services.ShowAftermarket?.Invoke(item.ProjectId);
+        var show = new MenuFlyoutItem { Text = "Show in Aftermarket" };
+        show.Click += (_, _) => _services.ShowPart?.Invoke(item.Id);
         menu.Items.Add(show);
+        if (project is not null)
+        {
+            var showProject = new MenuFlyoutItem { Text = "Show Project" };
+            showProject.Click += (_, _) => _services.ShowAftermarket?.Invoke(project.Id);
+            menu.Items.Add(showProject);
+        }
         row.ContextFlyout = menu;
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{item.ProductName}, {details}");
+        row.DoubleTapped += async (_, _) => await Edit();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, $"{BenchBook.Core.Paints.AftermarketKinds.DisplayName(item)}, {details}");
         return row;
     }
 

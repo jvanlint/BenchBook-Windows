@@ -245,22 +245,21 @@ public class ShoppingListTests
 public class AftermarketTests
 {
     [Fact]
-    public void PartsNeedANameAndAWebAddressIfAnyAndSortByStatus()
+    public void PartsNeedANameAndAWebAddressIfAnyAndSortByBrandAndName()
     {
         using var library = new TestLibrary();
         using var store = library.OpenStore();
         var project = ProjectService.Create(store, new ProjectDraft { Name = "F-16C" });
-        Assert.Equal("", AftermarketDraft.For(project).ScaleCompatibility);
-        Assert.Equal("A part needs a name.", Assert.Throws<AftermarketException>(() => AftermarketService.Create(store, project.Id, new AftermarketDraft())).Message);
+        Assert.Equal("", AftermarketDraft.For([]).Scale);
+        Assert.Equal("A part needs a name.", Assert.Throws<AftermarketException>(() => AftermarketService.Create(store, new AftermarketDraft(), project)).Message);
         Assert.Equal("The product page isn't a web address.",
-            Assert.Throws<AftermarketException>(() => AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Decals", ProductUrl = "not a page" })).Message);
+            Assert.Throws<AftermarketException>(() => AftermarketService.Create(store, new AftermarketDraft { ProductName = "Decals", ProductUrl = "not a page" }, project)).Message);
 
-        var decals = AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "50th Anniversary", ProductUrl = "hannants.co.uk/product/x", Status = "inStash" });
-        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Resin seat", Type = "seats", Material = "resin", Status = "considering" });
-        AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Odd", Status = "fromTheFuture" });
+        var decals = AftermarketService.Create(store, new AftermarketDraft { ProductName = "50th Anniversary", Manufacturer = "Wolfpak", ProductUrl = "hannants.co.uk/product/x" }, project);
+        AftermarketService.Create(store, new AftermarketDraft { ProductName = "Resin seat", Manufacturer = "Aires", Type = "seats", Material = "resin" }, project);
+        AftermarketService.Create(store, new AftermarketDraft { ProductName = "Belts", Manufacturer = "Aires" }, project);
         Assert.Equal("https://hannants.co.uk/product/x", store.AftermarketItem(decals.Id)!.ProductUrl);
-        Assert.Equal(["Resin seat", "50th Anniversary", "Odd"], AftermarketKinds.Sorted(store.AftermarketItems(project.Id)).Select(i => i.ProductName));
-        Assert.Equal("fromTheFuture", AftermarketKinds.StatusName("fromTheFuture"));
+        Assert.Equal(["Belts", "Resin seat", "50th Anniversary"], AftermarketKinds.Sorted(store.AftermarketItems(project.Id)).Select(i => i.ProductName));
     }
 
     [Fact]
@@ -270,7 +269,7 @@ public class AftermarketTests
         using var store = library.OpenStore();
         var access = new DirectStore(store);
         var project = ProjectService.Create(store, new ProjectDraft { Name = "P" });
-        var item = AftermarketService.Create(store, project.Id, new AftermarketDraft { ProductName = "Decals" });
+        var item = AftermarketService.Create(store, new AftermarketDraft { ProductName = "Decals" }, project);
         var first = FileCheckTests.Write(library, "first.png", Images.Png(300, 200));
         var second = FileCheckTests.Write(library, "second.jpg", Images.Jpeg(640, 480));
         var markdown = FileCheckTests.Write(library, "notes.md", "# Not a picture"u8.ToArray());

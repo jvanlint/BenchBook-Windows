@@ -25,7 +25,10 @@ public sealed record ProjectImportSummary(
     int TagsAdded,
     int KitsAdded,
     int KitsMatched,
-    IReadOnlyList<string> KitsInOtherProjects)
+    IReadOnlyList<string> KitsInOtherProjects,
+    int PartsAdded = 0,
+    int PartsMatched = 0,
+    IReadOnlyList<string>? PartsInOtherProjects = null)
 {
     /// <summary>
     /// e.g. "“F-16C Viper” has 212 references, 14 build photos and 4 aftermarket
@@ -44,10 +47,15 @@ public sealed record ProjectImportSummary(
         var kitsAdded = imports.Sum(i => i.Summary.KitsAdded);
         var kitsMatched = imports.Sum(i => i.Summary.KitsMatched);
         var kitsInOtherProjects = imports.SelectMany(i => i.Summary.KitsInOtherProjects).ToList();
+        var partsAdded = imports.Sum(i => i.Summary.PartsAdded);
+        var partsMatched = imports.Sum(i => i.Summary.PartsMatched);
+        var partsInOtherProjects = imports.SelectMany(i => i.Summary.PartsInOtherProjects ?? []).ToList();
         if (paintsAdded + paintsMatched > 0) lines.Add($"Paints: {paintsAdded:N0} added to your catalogue, {paintsMatched:N0} already there.");
         if (tagsAdded > 0) lines.Add($"{Count(tagsAdded, "new tag", "new tags")}.");
         if (kitsAdded + kitsMatched > 0) lines.Add($"Kits: {kitsAdded:N0} added to your catalogue, {kitsMatched:N0} already there.");
         if (kitsInOtherProjects.Count > 0) lines.Add($"{List(kitsInOtherProjects)} stayed in the project already building them.");
+        if (partsAdded + partsMatched > 0) lines.Add($"Aftermarket parts: {partsAdded:N0} added to your catalogue, {partsMatched:N0} already there.");
+        if (partsInOtherProjects.Count > 0) lines.Add($"{List(partsInOtherProjects)} stayed in the project already using them.");
         return string.Join("\n", lines);
     }
 
@@ -192,12 +200,28 @@ public static class ProjectImporter
                 row.PaintId = Mapped(paints, row.PaintId);
                 added.ProjectPaints.Add(row);
             }
+            // A part is one physical thing, like a kit (#119): one already in the
+            // library isn't copied, and one in another project stays there.
+            var libraryParts = library.AftermarketItems.ToDictionary(i => i.Id, Ids.Comparer);
+            var partsToJoin = new List<string>();
+            var partsInOtherProjects = new List<string>();
+            var partsAdded = 0;
             foreach (var item in records.AftermarketItems)
             {
+                if (libraryParts.TryGetValue(item.Id, out var existing))
+                {
+                    if (existing.ProjectId is not null && !Ids.Comparer.Equals(existing.ProjectId, replaced?.Id))
+                        partsInOtherProjects.Add(AftermarketKinds.DisplayName(existing));
+                    else
+                        partsToJoin.Add(existing.Id);
+                    continue;
+                }
                 item.Id = NewId(item.Id);
-                item.ProjectId = project.Id;
+                // A Not using part from an older file was converted out of the project: it joins the catalogue only.
+                item.ProjectId = item.ProjectId is null ? null : project.Id;
                 item.ImageAssetId = Mapped(assets, item.ImageAssetId);
                 added.AftermarketItems.Add(item);
+                partsAdded++;
             }
 
             // The entry sheet, with only the pictures it shows that came in.
@@ -253,11 +277,11 @@ public static class ProjectImporter
             }
 
             // One save. The records keep the file's dates, so "last updated" isn't changed.
-            store.InsertImportedProject(replaced?.Id, added, kitsToJoin, project.Id);
+            store.InsertImportedProject(replaced?.Id, added, kitsToJoin, project.Id, partsToJoin);
 
             AfterSave(store, location, file, library, replaced, references);
             return new ProjectImportSummary(project.Id, project.Name, paintsAdded, paintsMatched, tagsAdded,
-                kitsAdded, kitsToJoin.Count, kitsInOtherProjects);
+                kitsAdded, kitsToJoin.Count, kitsInOtherProjects, partsAdded, partsToJoin.Count, partsInOtherProjects);
         }
         catch
         {
@@ -422,7 +446,7 @@ public static class ProjectImporter
         return (paints, addedCount, matched);
     }
 
-    /// <summary>The ids of a project's own records, freed when it's replaced. Not its kits, which aren't its own.</summary>
+    /// <summary>The ids of a project's own records, freed when it's replaced. Not its kits or parts, which aren't its own.</summary>
     private static HashSet<string> OwnedIds(LibrarySnapshot library, string projectId)
     {
         bool Mine(string? id) => Ids.Comparer.Equals(id, projectId);
@@ -436,7 +460,6 @@ public static class ProjectImporter
         ids.UnionWith(library.Markups.Where(m => (m.ReferenceId is { } r && references.Contains(r)) || (m.BuildPhotoId is { } p && photos.Contains(p))).Select(m => m.Id));
         ids.UnionWith(library.BuildPhotoTags.Where(t => photos.Contains(t.BuildPhotoId)).Select(t => t.Id));
         ids.UnionWith(library.ProjectPaints.Where(p => Mine(p.ProjectId)).Select(p => p.Id));
-        ids.UnionWith(library.AftermarketItems.Where(a => Mine(a.ProjectId)).Select(a => a.Id));
         var sheets = new HashSet<string>(library.EntrySheets.Where(s => Mine(s.ProjectId)).Select(s => s.Id), Ids.Comparer);
         ids.UnionWith(sheets);
         ids.UnionWith(library.EntrySheetItems.Where(i => sheets.Contains(i.EntrySheetId)).Select(i => i.Id));
@@ -462,7 +485,6 @@ public static class ProjectImporter
                 BackupWriter.TryDeleteFile(location.PosterPath(reference.Id));
                 if (reference.AssetId is not null) oldAssets.Add(reference.AssetId);
             }
-            oldAssets.AddRange(library.AftermarketItems.Where(a => Mine(a.ProjectId) && a.ImageAssetId is not null).Select(a => a.ImageAssetId!));
             oldAssets.AddRange(library.BuildPhotos.Where(p => Mine(p.ProjectId)).Select(p => p.AssetId));
             oldAssets.AddRange(library.Kits.Where(k => Mine(k.ProjectId) && k.PictureAssetId is not null).Select(k => k.PictureAssetId!));
         }

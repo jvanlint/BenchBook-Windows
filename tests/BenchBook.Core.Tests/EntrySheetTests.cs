@@ -233,10 +233,10 @@ public class EntrySheetTests
     [Fact]
     public void TheWorkDoneListIsMadeFromThePartsInUse()
     {
-        AftermarketItem Part(string name, string status, string type, string? material = null, string? number = null, string manufacturer = "Eduard") => new()
+        AftermarketItem Part(string name, string status, string type, string? material = null, string? number = null, string manufacturer = "Eduard", bool owned = true) => new()
         {
             Id = Ids.New(), CreatedAt = Sample.Date, UpdatedAt = Sample.Date, ProjectId = "P",
-            ProductName = name, Manufacturer = manufacturer, ProductNumber = number, Type = type, Material = material, Status = status,
+            ProductName = name, Manufacturer = manufacturer, ProductNumber = number, Type = type, Material = material, Status = status, Owned = owned,
         };
         Kit KitNamed(string name, int minutes) => new()
         {
@@ -245,12 +245,13 @@ public class EntrySheetTests
         };
         var parts = new[]
         {
-            Part("Cockpit set", "using", "interior", "photoEtch", "FE1234"),
-            Part("Wheels", "used", "wheels", "resin"),
-            Part("Pitot", "using", "other", "brass", manufacturer: ""),
-            Part("Decals", "considering", "decals"),
-            Part("Masks", "notUsing", "masks"),
-            Part("Thing", "using", "other"),
+            // Owned parts that are WIP or Built, by name (#119).
+            Part("Cockpit set", "wip", "interior", "photoEtch", "FE1234"),
+            Part("Wheels", "built", "wheels", "resin"),
+            Part("Pitot", "wip", "other", "brass", manufacturer: ""),
+            Part("Decals", "wip", "decals", owned: false),
+            Part("Masks", "bnib", "masks"),
+            Part("Thing", "wip", "other"),
         };
         Assert.Equal(
             "• Eduard Cockpit set (FE1234) · Cockpit and interior, Photo-etch\n" +

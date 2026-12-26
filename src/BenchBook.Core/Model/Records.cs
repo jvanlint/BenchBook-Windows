@@ -329,9 +329,14 @@ public sealed class ProjectPaint : LibraryRecord
     }
 }
 
-public sealed class AftermarketItem : LibraryRecord
+/// <summary>
+/// An aftermarket part in the library's catalogue, one physical item, in one
+/// project at most, like a kit (schema 13.0.0, #119).
+/// </summary>
+public sealed class AftermarketItem : LibraryRecord, IStashEntry
 {
-    public required string ProjectId { get; set; }
+    /// <summary>The project using it; missing for none. Optional from 13.0.0.</summary>
+    public string? ProjectId { get; set; }
     public required string ProductName { get; set; }
     public required string Manufacturer { get; set; }
     public string? ProductNumber { get; set; }
@@ -339,8 +344,21 @@ public sealed class AftermarketItem : LibraryRecord
     public required string Type { get; set; }
     /// <summary>What it's made of, if anything: <c>AftermarketKinds.Materials</c>. Schema 7.0.0.</summary>
     public string? Material { get; set; }
+    /// <summary>As for kits from 13.0.0: "bnib", "opened", "wip" or "built". Unknown values show as BNIB and are kept.</summary>
     public required string Status { get; set; }
+    /// <summary>Before 13.0.0 only: "Scale or Fits". Read from older files and split into Scale and Fits; never written.</summary>
     public string? ScaleCompatibility { get; set; }
+    public string? Scale { get; set; }
+    /// <summary>The kit or subject, e.g. "Tamiya F-16C".</summary>
+    public string? Fits { get; set; }
+    /// <summary>False for a part the user wants but hasn't got. Missing reads as true.</summary>
+    public bool Owned { get; set; } = true;
+    /// <summary>1 to 5. Other values read as no rating.</summary>
+    public int? Rating { get; set; }
+    public decimal? PricePaid { get; set; }
+    public bool ForSale { get; set; }
+    /// <summary>Kept when ForSale is false.</summary>
+    public decimal? SalePrice { get; set; }
     public string? ProductUrl { get; set; }
     public string? Notes { get; set; }
     public string? ImageAssetId { get; set; }
@@ -348,14 +366,47 @@ public sealed class AftermarketItem : LibraryRecord
     internal override void Tidy()
     {
         base.Tidy();
-        ProjectId = TidyId(ProjectId)!;
+        ProjectId = TidyId(Optional(ProjectId));
         ProductNumber = Optional(ProductNumber);
         ScaleCompatibility = Optional(ScaleCompatibility);
+        Scale = Optional(Scale);
+        Fits = Optional(Fits);
+        Rating = Rating is >= 1 and <= 5 ? Rating : null;
         ProductUrl = Optional(ProductUrl);
         Notes = Optional(Notes);
         Material = Optional(Material);
         ImageAssetId = TidyId(Optional(ImageAssetId));
     }
+
+    string IStashEntry.Brand { get => Manufacturer; set => Manufacturer = value; }
+    string IStashEntry.Name { get => ProductName; set => ProductName = value; }
+    string? IStashEntry.Number { get => ProductNumber; set => ProductNumber = value; }
+    string? IStashEntry.Link { get => ProductUrl; set => ProductUrl = value; }
+}
+
+/// <summary>
+/// A kit or an aftermarket part, as a stash file and the shared rules see it
+/// (#119): one physical thing with a brand, name, scale, number and link,
+/// owned or not, with a kit status, rating and prices.
+/// </summary>
+public interface IStashEntry
+{
+    string Id { get; }
+    DateTimeOffset CreatedAt { get; }
+    DateTimeOffset UpdatedAt { get; set; }
+    string Brand { get; set; }
+    string Name { get; set; }
+    string? Scale { get; set; }
+    string? Number { get; set; }
+    string? Link { get; set; }
+    bool Owned { get; set; }
+    string Status { get; set; }
+    int? Rating { get; set; }
+    decimal? PricePaid { get; set; }
+    bool ForSale { get; set; }
+    decimal? SalePrice { get; set; }
+    string? Notes { get; set; }
+    string? ProjectId { get; set; }
 }
 
 public static class BuildPhotoStage
@@ -411,7 +462,7 @@ public static class KitStatus
 }
 
 /// <summary>One physical model kit in the library's catalogue. Schema 3.</summary>
-public sealed class Kit : LibraryRecord
+public sealed class Kit : LibraryRecord, IStashEntry
 {
     public required string Brand { get; set; }
     /// <summary>The product's name as on the box.</summary>

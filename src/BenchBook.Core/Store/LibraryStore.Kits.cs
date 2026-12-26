@@ -33,6 +33,15 @@ public sealed partial class LibraryStore
         });
     }
 
+    /// <summary>Saves an imported file's kits and aftermarket parts in one transaction: all of it, or none.</summary>
+    public void SaveStash(IEnumerable<Kit> kits, IEnumerable<AftermarketItem> parts) => RunInTransaction(t =>
+    {
+        foreach (var kit in kits)
+            if (!KitsTable.Update(_connection, kit, t)) KitsTable.InsertAll(_connection, t, [kit]);
+        foreach (var part in parts)
+            if (!AftermarketTable.Update(_connection, part, t)) AftermarketTable.InsertAll(_connection, t, [part]);
+    });
+
     /// <summary>Saves kits and a project's new status together, as a status change does.</summary>
     internal void SaveKits(SqliteTransaction transaction, IEnumerable<Kit> kits)
     {
@@ -65,14 +74,16 @@ public sealed partial class LibraryStore
         TouchProjects(t, left.Where(id => !Ids.Comparer.Equals(id, project.Id)));
     });
 
-    /// <summary>Saves a project and its kits, whose status followed it.</summary>
-    public bool UpdateProject(Project project, IReadOnlyCollection<Kit> kits)
+    /// <summary>Saves a project and its kits and parts, whose status followed it.</summary>
+    public bool UpdateProject(Project project, IReadOnlyCollection<Kit> kits, IReadOnlyCollection<AftermarketItem>? parts = null)
     {
         var updated = false;
         RunInTransaction(t =>
         {
             updated = ProjectsTable.Update(_connection, project, t);
-            if (updated) SaveKits(t, kits);
+            if (!updated) return;
+            SaveKits(t, kits);
+            if (parts is not null) SaveAftermarketItems(t, parts);
         });
         return updated;
     }

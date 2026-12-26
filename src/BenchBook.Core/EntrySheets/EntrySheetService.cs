@@ -23,8 +23,8 @@ public static class EntrySheetRules
         string.IsNullOrWhiteSpace(sheet.ModelName) ? project.Name : sheet.ModelName.Trim();
 
     /// <summary>
-    /// One line per aftermarket part the project is using or has used, in the
-    /// Aftermarket tab's order, after one line per kit when it builds from more
+    /// One line per aftermarket part fitted or being fitted (owned, WIP or
+    /// Built), by name, after one line per kit when it builds from more
     /// than one, e.g. "• Eduard Cockpit set (FE1234) · Cockpit and interior,
     /// Photo-etch". Empty when there's nothing to list.
     /// </summary>
@@ -33,7 +33,7 @@ public static class EntrySheetRules
         var lines = new List<string>();
         var sortedKits = kits.OrderBy(k => k.CreatedAt).ThenBy(k => k.Id, StringComparer.Ordinal).ToList();
         if (sortedKits.Count > 1) lines.AddRange(sortedKits.Select(k => $"Parts from {KitText.DisplayName(k)}"));
-        foreach (var item in AftermarketKinds.Sorted(items).Where(i => i.Status is "using" or "used"))
+        foreach (var item in AftermarketKinds.SortedInProject(items).Where(AftermarketKinds.IsInUse))
         {
             var line = string.IsNullOrEmpty(item.Manufacturer) ? item.ProductName : $"{item.Manufacturer} {item.ProductName}";
             if (!string.IsNullOrWhiteSpace(item.ProductNumber)) line += $" ({item.ProductNumber.Trim()})";

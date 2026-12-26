@@ -89,9 +89,11 @@ public class ProjectTests
         Assert.Null(store.Project(sample.Projects[0].Id));
         var after = store.ReadSnapshot();
         Assert.Single(after.References);
-        // The PDF another project uses stays, and so does the box art of the kit, which stays in the catalogue.
+        // The PDF another project uses stays, and so do the pictures of the kit and part, which stay in their catalogues.
         var boxArt = sample.Kits[0].PictureAssetId!;
-        Assert.Equal(new[] { pdf.AssetId!, boxArt }.Order(), after.Assets.Select(a => a.Id).Order());
+        var part = Assert.Single(after.AftermarketItems);
+        Assert.Null(part.ProjectId);
+        Assert.Equal(new[] { pdf.AssetId!, boxArt, part.ImageAssetId! }.Order(), after.Assets.Select(a => a.Id).Order());
         Assert.Equal(sample.Paints.Count, after.Paints.Count);
         Assert.Single(after.OwnedPaints);
         Assert.Single(after.Tags);
@@ -102,7 +104,8 @@ public class ProjectTests
 
         Assert.False(File.Exists(location.FullPath(sample.Assets[0].OriginalRelativePath)));
         Assert.False(File.Exists(location.ThumbnailPath(sample.Assets[0].Id)));
-        Assert.False(File.Exists(location.FullPath(sample.Assets[2].OriginalRelativePath)));
+        // The aftermarket part stays in the catalogue, with its picture (#119).
+        Assert.True(File.Exists(location.FullPath(sample.Assets[2].OriginalRelativePath)));
         Assert.True(File.Exists(location.FullPath(sample.Assets[1].OriginalRelativePath)));
         Assert.False(File.Exists(location.PosterPath(sample.References[2].Id)));
     }
@@ -114,13 +117,17 @@ public class ProjectTests
         var sample = Sample.Install(library);
         using var store = library.OpenStore();
         var contents = store.ProjectContents(sample.Projects[0].Id);
-        Assert.Equal(new ProjectContents(4, 1, 1, 3, 1, 1), contents);
+        Assert.Equal(new ProjectContents(4, 1, 1, 3, 1, 1, 1), contents);
+        // Kits and aftermarket parts aren't deleted: they stay in their catalogues (#119).
         Assert.Equal(
-            "Its 4 references, 1 image note, 1 PDF markup, 3 paints from its paint list, 1 aftermarket part and 1 build photo will be deleted. Paints in your catalogue and your tags are kept. This can't be undone.",
+            "Its 4 references, 1 image note, 1 PDF markup, 3 paints from its paint list and 1 build photo will be deleted. Its kits and aftermarket parts stay in your catalogues, not in a project. Paints in your catalogue and your tags are kept. This can't be undone.",
             ProjectService.DeletionMessage(contents));
         Assert.Equal(
-            "Its 12 references and 2 aftermarket parts will be deleted. Paints in your catalogue and your tags are kept. This can't be undone.",
+            "Its 12 references will be deleted. Its aftermarket parts stay in your Aftermarket catalogue, not in a project. Paints in your catalogue and your tags are kept. This can't be undone.",
             ProjectService.DeletionMessage(new ProjectContents(12, 0, 0, 0, 2)));
+        Assert.Equal(
+            "The project is empty. Its kits stay in your Kits catalogue, not in a project. Paints in your catalogue and your tags are kept. This can't be undone.",
+            ProjectService.DeletionMessage(new ProjectContents(0, 0, 0, 0, 0, 0, 1)));
         Assert.Equal(
             "The project is empty. Paints in your catalogue and your tags are kept. This can't be undone.",
             ProjectService.DeletionMessage(new ProjectContents(0, 0, 0, 0, 0)));

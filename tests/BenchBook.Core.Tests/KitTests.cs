@@ -195,9 +195,15 @@ public class KitTests
         var first = KitCsvImporter.Import(store, text);
         Assert.Equal(4, first.Added);
         Assert.Equal(0, first.Updated);
-        Assert.Equal(3, first.SkippedCount);
-        Assert.Equal([("Markings (Decals)", 2), ("Detail and Conversion sets", 1)], first.Skipped);
-        Assert.Equal("Added 4 Kits", first.Title);
+        // Decals and detail sets are aftermarket parts (#119).
+        Assert.Equal(0, first.SkippedCount);
+        Assert.Equal(3, first.PartsAdded);
+        Assert.Equal("Imported Kits and Aftermarket Parts", first.Title);
+        var parts = store.AllAftermarketItems().ToDictionary(i => i.ProductName);
+        Assert.Equal(("decals", (string?)null), (parts["F-16C Decals"].Type, parts["F-16C Decals"].Material));
+        // A detail set's type comes from its title.
+        Assert.Equal("interior", parts["F-16C Cockpit"].Type);
+        Assert.Equal(("1:48", "4561", true, "bnib"), (parts["F-16C Cockpit"].Scale, parts["F-16C Cockpit"].ProductNumber, parts["F-16C Cockpit"].Owned, parts["F-16C Cockpit"].Status));
 
         var kits = store.Kits();
         var cobras = kits.Where(k => k.Number == "1234").ToList();
@@ -209,8 +215,10 @@ public class KitTests
         var again = KitCsvImporter.Import(store, text);
         Assert.Equal(0, again.Added);
         Assert.Equal(4, again.Unchanged);
-        Assert.Equal("No Kits Added", again.Title);
+        Assert.Equal(3, again.PartsUnchanged);
+        Assert.Equal("Imported Kits and Aftermarket Parts", again.Title);
         Assert.Equal(4, store.Kits().Count);
+        Assert.Equal(3, store.AllAftermarketItems().Count);
     }
 
     [Fact]
