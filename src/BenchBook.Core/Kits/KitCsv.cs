@@ -122,7 +122,7 @@ public static class KitCsvImporter
                 problems.Add($"Line {line}: a kit needs a brand and a name.");
                 continue;
             }
-            var row = new Row { Line = line, Brand = brand, Name = name, Scale = Filled(Column.Scale), Number = Filled(Column.Number), Id = Ids.Normalize(Value(Column.Id)) };
+            var row = new Row { Line = line, Brand = brand, Name = name, Scale = Filled(Column.Scale) is { } scale ? ScaleText.Normalized(scale) : null, Number = Filled(Column.Number), Id = Ids.Normalize(Value(Column.Id)) };
 
             if (Filled(Column.Link) is { } link)
             {
@@ -319,7 +319,7 @@ public static class KitCsvImporter
         return neither
             && KitIdentity.Fold(row.Brand) == KitIdentity.Fold(brand)
             && KitIdentity.Fold(row.Name) == KitIdentity.Fold(name)
-            && (KitIdentity.Fold(row.Scale) ?? "") == (KitIdentity.Fold(scale) ?? "");
+            && KitIdentity.ScaleKey(row.Scale) == KitIdentity.ScaleKey(scale);
     }
 
     /// <summary>Null for blank, and for 0 in a Scalemates file, which means not entered.</summary>

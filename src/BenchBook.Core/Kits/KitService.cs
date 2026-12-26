@@ -83,7 +83,7 @@ public static class KitIdentity
     {
         if (ScalematesKey(link) is { } key && key == ScalematesKey(otherLink)) return true;
         if (Fold(number) is not { Length: > 0 } folded) return false;
-        return Fold(brand) == Fold(otherBrand) && folded == Fold(otherNumber) && (Fold(scale) ?? "") == (Fold(otherScale) ?? "");
+        return Fold(brand) == Fold(otherBrand) && folded == Fold(otherNumber) && ScaleKey(scale) == ScaleKey(otherScale);
     }
 
     /// <summary>
@@ -99,6 +99,9 @@ public static class KitIdentity
         var path = Uri.UnescapeDataString(url.AbsolutePath).ToLowerInvariant().TrimEnd('/');
         return host + path;
     }
+
+    /// <summary>A scale as compared: "72", "1/72" and "1:72" are the same scale (#117).</summary>
+    public static string ScaleKey(string? scale) => scale is null ? "" : Fold(ScaleText.Normalized(scale))!;
 
     /// <summary>Lower case, with every whitespace character removed.</summary>
     public static string? Fold(string? text) =>
@@ -493,7 +496,7 @@ public static class KitService
 
     private static KitDraft Tidy(KitDraft d) => d with
     {
-        Brand = d.Brand.Trim(), Name = d.Name.Trim(), Scale = d.Scale.Trim(), Number = d.Number.Trim(),
+        Brand = d.Brand.Trim(), Name = d.Name.Trim(), Scale = ScaleText.Normalized(d.Scale), Number = d.Number.Trim(),
         Link = d.ParsedLink ?? "", Notes = d.Notes.Trim(),
         PricePaid = KitPrice.Parse(d.PricePaid) is { } paid ? KitPrice.Plain(paid) : "",
         SalePrice = KitPrice.Parse(d.SalePrice) is { } sale ? KitPrice.Plain(sale) : "",
@@ -504,7 +507,7 @@ public static class KitService
     {
         kit.Brand = draft.Brand.Trim();
         kit.Name = draft.Name.Trim();
-        kit.Scale = NullIfBlank(draft.Scale);
+        kit.Scale = NullIfBlank(ScaleText.Normalized(draft.Scale));
         kit.Number = NullIfBlank(draft.Number);
         kit.Owned = draft.Owned;
         // Leaves an unknown stored status alone unless the user chose another.

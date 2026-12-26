@@ -21,7 +21,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
     private readonly ComboBox _type = new() { Header = "Type", MinWidth = 200 };
     private readonly ComboBox _material = new() { Header = "Material", MinWidth = 200 };
     private readonly ComboBox _status = new() { Header = "Status", MinWidth = 200 };
-    private readonly TextBox _scale = new() { Header = "Scale or Fits", PlaceholderText = "e.g. 1:48, Tamiya F-16C" };
+    private readonly TextBox _scale = new() { Header = "Scale or Fits", PlaceholderText = "e.g. 48, Tamiya F-16C" };
     private readonly TextBox _url = new() { Header = "Product Page", PlaceholderText = "https://…" };
     private readonly TextBlock _urlError = new() { Text = "Enter a web address, such as hannants.co.uk/product/…", Visibility = Visibility.Collapsed };
     private readonly TextBox _notes = new() { Header = "Notes", PlaceholderText = "Optional", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64 };
@@ -52,6 +52,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         _manufacturer.Text = draft.Manufacturer;
         _number.Text = draft.ProductNumber;
         _scale.Text = draft.ScaleCompatibility;
+        ScaleField.Attach(_scale, leading: true);
         _url.Text = draft.ProductUrl;
         _notes.Text = draft.Notes;
         // A type or status this version doesn't know is kept unless it's changed.

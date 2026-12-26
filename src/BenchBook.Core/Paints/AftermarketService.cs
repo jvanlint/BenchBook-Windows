@@ -261,7 +261,7 @@ public static class AftermarketService
     {
         ProductName = d.ProductName.Trim(), Manufacturer = d.Manufacturer.Trim(), ProductNumber = d.ProductNumber.Trim(),
         Material = string.IsNullOrWhiteSpace(d.Material) ? null : d.Material,
-        ScaleCompatibility = d.ScaleCompatibility.Trim(), ProductUrl = d.ParsedUrl?.AbsoluteUri ?? "", Notes = d.Notes.Trim(),
+        ScaleCompatibility = Kits.ScaleText.NormalizedLeading(d.ScaleCompatibility), ProductUrl = d.ParsedUrl?.AbsoluteUri ?? "", Notes = d.Notes.Trim(),
     };
 
     private static void Apply(AftermarketDraft draft, AftermarketItem item)

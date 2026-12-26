@@ -255,6 +255,11 @@ Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought 
   title in the Notes list (the text field keeps its own menu). The entry
   sheet now prints every note on a picture, in its own shape; before, it took
   only `note`s.
+- **Done:** typing 72 for a scale of 1:72 (#35, Mac #117;
+  `Core\Kits\ScaleText.cs`, `Views\ScaleField.cs`). Tidied when the field
+  is left or Enter is pressed, and on saving, in the kit editor, kit CSV
+  import and the aftermarket editor's Scale or Fits (only a scale before the
+  first comma). `KitIdentity.ScaleKey` compares scales tidied.
 - **Not done:** Mac 1.9.0 writes project files and backups as schema
   10.0.0 (Mac #111, Mac-only iCloud preparation; nothing in the files
   changes). Windows refuses a newer major version, so it can't import them

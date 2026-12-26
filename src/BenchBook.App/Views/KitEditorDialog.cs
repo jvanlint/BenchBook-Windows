@@ -19,7 +19,7 @@ internal sealed class KitEditorDialog : ContentDialog
     private readonly List<Kit> _others;
     private readonly TextBox _brand = new() { Header = "Brand", PlaceholderText = "e.g. Italeri" };
     private readonly TextBox _name = new() { Header = "Name", PlaceholderText = "e.g. Super Cobra" };
-    private readonly TextBox _scale = new() { Header = "Scale", PlaceholderText = "e.g. 1:72" };
+    private readonly TextBox _scale = new() { Header = "Scale", PlaceholderText = "e.g. 72 or 1:72" };
     private readonly TextBox _number = new() { Header = "Number", PlaceholderText = "Optional" };
     private readonly TextBlock _copies = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private readonly CheckBox _owned = new() { Content = "Owned" };
@@ -70,6 +70,7 @@ internal sealed class KitEditorDialog : ContentDialog
         _brand.Text = draft.Brand;
         _name.Text = draft.Name;
         _scale.Text = draft.Scale;
+        ScaleField.Attach(_scale);
         _number.Text = draft.Number;
         _owned.IsChecked = draft.Owned;
         _status.SelectedIndex = KitStatus.All.ToList().IndexOf(draft.Status);
