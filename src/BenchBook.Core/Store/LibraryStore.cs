@@ -13,9 +13,9 @@ public sealed class StoreOpenException(string message, Exception? inner = null) 
 /// </summary>
 public sealed partial class LibraryStore : IDisposable
 {
-    private static readonly TableMap<Project> ProjectsTable = new("projects");
+    private static readonly TableMap<Project> ProjectsTable = new("projects", "referenceSort", "referenceSortAscending");
     private static readonly TableMap<Asset> AssetsTable = new("assets");
-    private static readonly TableMap<Reference> ReferencesTable = new("reference_items");
+    private static readonly TableMap<Reference> ReferencesTable = new("reference_items", "sortIndex");
     private static readonly TableMap<Tag> TagsTable = new("tags");
     private static readonly TableMap<ReferenceTag> ReferenceTagsTable = new("reference_tags");
     private static readonly TableMap<VideoMoment> VideoMomentsTable = new("video_moments");

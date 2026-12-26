@@ -324,6 +324,15 @@ internal static class Migrations
         new("9.0.0", """
         ALTER TABLE projects ADD COLUMN favorite INTEGER;
         """),
+
+        // 7: library schema 11.0.0. Sorting references (#37, BenchBook#116).
+        // Schema 10.0.0 changed only the Mac's own store. All three are
+        // nullable: missing means Date Added, newest first, with no custom order.
+        new("11.0.0", """
+        ALTER TABLE projects ADD COLUMN referenceSort TEXT;
+        ALTER TABLE projects ADD COLUMN referenceSortAscending INTEGER;
+        ALTER TABLE reference_items ADD COLUMN sortIndex INTEGER;
+        """),
     ];
 
     public static int Latest => Steps.Count;

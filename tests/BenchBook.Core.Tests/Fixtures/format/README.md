@@ -8,9 +8,9 @@ Each schema version has a folder, such as `8.0.0/`, holding:
 
 | File | What it is |
 |---|---|
-| `project.benchbookproject` | A project file with one project that has every kind of record: image, PDF, webpage, video, note and snippet references; tags; a video moment; note, arrow and highlight markups; a build photo; paints, a mix and a colour with no paint chosen; an aftermarket part; a kit; and an entry sheet. Personal details are included. |
+| `project.benchbookproject` | A project file with one project that has every kind of record: image, PDF, webpage, video, note and snippet references; tags; a video moment; note, arrow and highlight markups; a build photo; paints, a mix and a colour with no paint chosen; an aftermarket part; a kit; an entry sheet; and, from 12.0.0, a checklist with one item ticked. Personal details are included. |
 | `project.expected.json` | What a correct import of it holds. |
-| `backup.benchbookbackup` | A format 2 backup of a library holding that project, plus a kit and an owned paint that no project uses. |
+| `backup.benchbookbackup` | A format 2 backup of a library holding that project, plus a kit and an owned paint that no project uses, and, from 13.0.0, an aftermarket part that no project uses and isn't owned. |
 | `backup.expected.json` | What a correct restore of it holds. |
 
 The records include the details that are easy to get wrong: names beyond

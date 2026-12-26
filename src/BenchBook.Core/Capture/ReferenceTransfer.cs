@@ -58,6 +58,9 @@ public static class ReferenceTransfer
                     entry.Reference.ProjectId = targetProjectId;
                     entry.Reference.UpdatedAt = now;
                     store.UpdateReferenceRow(entry.Reference, transaction);
+                    // It joins the end of the new project's custom order (#116).
+                    entry.Reference.SortIndex = null;
+                    store.ClearSortIndex(transaction, entry.Reference.Id);
                     store.TakeReferenceOffEntrySheets(transaction, entry.Reference.Id);
                     transferred.Add(entry);
                 }

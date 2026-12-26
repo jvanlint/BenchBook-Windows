@@ -56,6 +56,13 @@ public sealed class Project : LibraryRecord
     /// leave it out, as a favourite is personal. Missing means false.
     /// </summary>
     public bool? Favorite { get; set; }
+    /// <summary>
+    /// How the References tab is sorted (#116, schema 11): <c>name</c>,
+    /// <c>dateAdded</c> or <c>custom</c>. Missing, or anything else, means Date Added.
+    /// </summary>
+    public string? ReferenceSort { get; set; }
+    /// <summary>Schema 11. Missing means the sort's own direction. Ignored for Custom Order.</summary>
+    public bool? ReferenceSortAscending { get; set; }
 
     /// <summary>True for a favourite.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -70,6 +77,7 @@ public sealed class Project : LibraryRecord
         ProjectPhotoId = TidyId(Optional(ProjectPhotoId));
         // Written only when true, as the Mac writes it.
         Favorite = Favorite == true ? true : null;
+        ReferenceSort = Optional(ReferenceSort);
     }
 }
 
@@ -107,6 +115,11 @@ public sealed class Reference : LibraryRecord
     public string? LinkSiteName { get; set; }
     public string? LinkDescription { get; set; }
     public DateTimeOffset? LinkPreviewFetchedAt { get; set; }
+    /// <summary>
+    /// Its place in the project's custom order, from 0 (#116, schema 11). Missing
+    /// comes after every reference with one. Cleared when it moves to another project.
+    /// </summary>
+    public int? SortIndex { get; set; }
 
     internal override void Tidy()
     {

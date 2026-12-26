@@ -14,10 +14,17 @@ internal sealed class TableMap<T> where T : LibraryRecord
 {
     private readonly PropertyInfo[] _properties;
     private readonly string[] _columns;
+    private readonly HashSet<string> _keptOnUpdate;
 
-    public TableMap(string table)
+    /// <param name="keptOnUpdate">
+    /// Columns <see cref="Update"/> leaves alone, because they're changed only by
+    /// their own statements, and a copy of the record read earlier would put back
+    /// an old value: how a project's references are sorted and where each one is.
+    /// </param>
+    public TableMap(string table, params string[] keptOnUpdate)
     {
         Table = table;
+        _keptOnUpdate = new HashSet<string>(keptOnUpdate, StringComparer.Ordinal);
         _properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(p => p.CanRead && p.CanWrite)
             .ToArray();
@@ -79,15 +86,16 @@ internal sealed class TableMap<T> where T : LibraryRecord
         return rows;
     }
 
-    /// <summary>Writes every column of the record over the row with its id. False if there's no such row.</summary>
+    /// <summary>Writes every column of the record, except those kept on update, over the row with its id. False if there's no such row.</summary>
     public bool Update(SqliteConnection connection, T record, SqliteTransaction? transaction = null)
     {
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
-        var columns = _columns.Where(c => c != "id").ToArray();
+        var columns = _columns.Where(c => c != "id" && !_keptOnUpdate.Contains(c)).ToArray();
         command.CommandText = $"UPDATE {Table} SET {string.Join(", ", columns.Select(c => $"{c} = ${c}"))} WHERE id = $id";
         for (var i = 0; i < _properties.Length; i++)
-            command.Parameters.AddWithValue("$" + _columns[i], ToColumn(_properties[i].GetValue(record)));
+            if (!_keptOnUpdate.Contains(_columns[i]))
+                command.Parameters.AddWithValue("$" + _columns[i], ToColumn(_properties[i].GetValue(record)));
         return command.ExecuteNonQuery() == 1;
     }
 

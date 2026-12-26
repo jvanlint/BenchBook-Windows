@@ -14,7 +14,13 @@ public sealed class NaturalComparer : IComparer<string?>
 
     public int Compare(string? x, string? y) => CompareStrings(x, y);
 
-    private static int CompareStrings(string? x, string? y)
+    /// <summary>
+    /// As Finder compares names: 0 for text that differs only in case or leading
+    /// zeros, so the caller can break the tie its own way.
+    /// </summary>
+    public static int CompareLoosely(string? x, string? y) => CompareStrings(x, y, exact: false);
+
+    private static int CompareStrings(string? x, string? y, bool exact = true)
     {
         if (ReferenceEquals(x, y)) return 0;
         if (x is null) return -1;
@@ -45,6 +51,6 @@ public sealed class NaturalComparer : IComparer<string?>
         }
         var rest = (x.Length - i).CompareTo(y.Length - j);
         // Equal ignoring case and leading zeros: fall back to an exact order, so sorting is stable.
-        return rest != 0 ? rest : Math.Sign(string.CompareOrdinal(x, y));
+        return rest != 0 ? rest : exact ? Math.Sign(string.CompareOrdinal(x, y)) : 0;
     }
 }

@@ -6,6 +6,7 @@
     xmlns:vm="using:BenchBook.App.ViewModels"
     AllowDrop="True"
     DragOver="View_DragOver"
+    DragLeave="View_DragLeave"
     Drop="View_Drop">
 
     <Grid RowSpacing="8" Background="Transparent">
@@ -19,6 +20,7 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <DropDownButton x:Name="TypeButton" ToolTipService.ToolTip="Show only one type of reference"
@@ -34,6 +36,13 @@
                 <!-- How many match is in the status bar (#33). -->
                 <Button Content="Clear" Click="ClearFilters_Click" ToolTipService.ToolTip="Show all references" />
             </StackPanel>
+            <!-- How the project's references are sorted (#116), saved with the project. -->
+            <DropDownButton Grid.Column="3" x:Name="SortButton" ToolTipService.ToolTip="Sort references"
+                            AutomationProperties.Name="Sort">
+                <DropDownButton.Flyout>
+                    <MenuFlyout x:Name="SortMenu" Placement="BottomEdgeAlignedRight" />
+                </DropDownButton.Flyout>
+            </DropDownButton>
         </Grid>
 
         <GridView
@@ -43,6 +52,7 @@
             IsItemClickEnabled="False"
             CanDragItems="True"
             DragItemsStarting="Gallery_DragItemsStarting"
+            DragItemsCompleted="Gallery_DragItemsCompleted"
             DoubleTapped="Gallery_DoubleTapped"
             PreviewKeyDown="Gallery_KeyDown"
             ContextRequested="Gallery_ContextRequested"
@@ -122,6 +132,9 @@
                     <SolidColorBrush Color="{ThemeResource SystemAccentColor}" Opacity="0.18" />
                 </Rectangle.Fill>
             </Rectangle>
+            <!-- Where dragged tiles will land, in the gap beside a tile. -->
+            <Rectangle x:Name="DropLine" Visibility="Collapsed" Width="3" RadiusX="1.5" RadiusY="1.5"
+                       Fill="{ThemeResource AccentFillColorDefaultBrush}" />
         </Canvas>
 
         <!-- Empty states. -->

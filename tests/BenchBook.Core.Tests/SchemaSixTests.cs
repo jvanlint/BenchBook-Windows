@@ -148,9 +148,9 @@ public class SchemaUpgradeTests
     [Fact]
     public void ACurrentOrNewerLibraryIsLeftAlone()
     {
-        var library = JsonNode.Parse("""{ "schemaVersion": "9.1.0", "paints": [ { "standardCode": "FS 36320" } ] }""")!.AsObject();
+        var library = JsonNode.Parse("""{ "schemaVersion": "11.1.0", "paints": [ { "standardCode": "FS 36320" } ] }""")!.AsObject();
         SchemaUpgrades.Upgrade(library);
-        Assert.Equal("9.1.0", (string?)library["schemaVersion"]);
+        Assert.Equal("11.1.0", (string?)library["schemaVersion"]);
         Assert.Equal("FS 36320", (string?)library["paints"]![0]!["standardCode"]);
     }
 
@@ -206,7 +206,7 @@ public class SchemaUpgradeTests
 
         // The copy is the old store, untouched.
         var copy = LibraryStore.UpgradeCopyPath(library.Location.StorePath);
-        Assert.EndsWith("BenchBook Before 9.0.0.db", copy);
+        Assert.EndsWith("BenchBook Before 11.0.0.db", copy);
         using (var old = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = copy, Pooling = false, Mode = SqliteOpenMode.ReadOnly }.ToString()))
         {
             old.Open();

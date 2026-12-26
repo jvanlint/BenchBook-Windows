@@ -181,8 +181,10 @@ public class BackupTests
         Assert.False(LibraryRestore.CheckSchemaVersion("1.0.0"));
         Assert.False(LibraryRestore.CheckSchemaVersion("7.0.0"));
         Assert.False(LibraryRestore.CheckSchemaVersion("9.0.0"));
-        Assert.True(LibraryRestore.CheckSchemaVersion("9.1.0"));
-        Assert.Contains("newer version", Assert.Throws<BackupException>(() => LibraryRestore.CheckSchemaVersion("10.0.0")).Message);
+        Assert.False(LibraryRestore.CheckSchemaVersion("10.0.0"));
+        Assert.False(LibraryRestore.CheckSchemaVersion("11.0.0"));
+        Assert.True(LibraryRestore.CheckSchemaVersion("11.1.0"));
+        Assert.Contains("newer version", Assert.Throws<BackupException>(() => LibraryRestore.CheckSchemaVersion("12.0.0")).Message);
         Assert.Throws<BackupException>(() => LibraryRestore.CheckSchemaVersion("one"));
     }
 

@@ -130,6 +130,50 @@ public static class ProjectService
         project.Favorite = favorite ? true : null;
     }
 
+    // MARK: Sorting references (#116)
+
+    /// <summary>
+    /// Sorts the project's References tab, in that sort's own direction.
+    /// Choosing the sort already chosen changes nothing. Like a favourite, it's
+    /// arranging, not work on the build, so no date changes.
+    /// </summary>
+    public static void SetReferenceSort(LibraryStore store, Project project, string sort)
+    {
+        if (ReferenceSort.Of(project) == sort) return;
+        var stored = sort == ReferenceSort.DateAdded ? null : sort;
+        if (!store.SetReferenceSort(project.Id, stored, null)) throw new ProjectException("This project no longer exists.");
+        (project.ReferenceSort, project.ReferenceSortAscending) = (stored, null);
+    }
+
+    /// <summary>Name A to Z or Z to A, Date Added oldest or newest first.</summary>
+    public static void SetReferencesAscending(LibraryStore store, Project project, bool ascending)
+    {
+        if (ReferenceSort.IsAscending(project) == ascending) return;
+        bool? stored = ascending == ReferenceSort.DefaultAscending(ReferenceSort.Of(project)) ? null : ascending;
+        if (!store.SetReferenceSort(project.Id, project.ReferenceSort, stored)) throw new ProjectException("This project no longer exists.");
+        project.ReferenceSortAscending = stored;
+    }
+
+    /// <summary>
+    /// Makes the order the project's custom order and sorts by it. References
+    /// the order leaves out follow, in their current custom order. Only
+    /// references whose place changes are written.
+    /// </summary>
+    public static void ArrangeReferences(LibraryStore store, Project project, IReadOnlyList<string> order)
+    {
+        var entries = store.ProjectReferences(project.Id);
+        var byId = new Dictionary<string, ReferenceEntry>(Ids.Comparer);
+        foreach (var entry in entries) byId.TryAdd(entry.Reference.Id, entry);
+        var arranged = order.Select(id => byId.GetValueOrDefault(id)).OfType<ReferenceEntry>().DistinctBy(e => e.Reference.Id, Ids.Comparer).ToList();
+        var listed = arranged.Select(e => e.Reference.Id).ToHashSet(Ids.Comparer);
+        arranged.AddRange(ReferenceOrder.Sorted(entries.Where(e => !listed.Contains(e.Reference.Id)), ReferenceSort.Custom, true));
+        var places = new Dictionary<string, int>(Ids.Comparer);
+        for (var i = 0; i < arranged.Count; i++)
+            if (arranged[i].Reference.SortIndex != i) places[arranged[i].Reference.Id] = i;
+        if (!store.ArrangeReferences(project.Id, places)) throw new ProjectException("This project no longer exists.");
+        (project.ReferenceSort, project.ReferenceSortAscending) = (ReferenceSort.Custom, null);
+    }
+
     public static Project SetStatus(LibraryStore store, Project project, string status) =>
         Update(store, project, ProjectDraft.From(project) with { Status = status });
 

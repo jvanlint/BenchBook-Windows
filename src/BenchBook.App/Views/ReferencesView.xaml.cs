@@ -4,6 +4,7 @@ using BenchBook.Core.Capture;
 using BenchBook.Core.EntrySheets;
 using BenchBook.Core.Links;
 using BenchBook.Core.Model;
+using BenchBook.Core.Projects;
 using BenchBook.Core.Store;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -159,10 +160,14 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
 
     public async Task ReloadAsync()
     {
-        var (entries, photoId) = await _services.WithStoreAsync(s => (s.ProjectReferences(_project.Id), s.Project(_project.Id)?.ProjectPhotoId));
+        var (entries, stored) = await _services.WithStoreAsync(s => (s.ProjectReferences(_project.Id), s.Project(_project.Id)));
+        var photoId = stored?.ProjectPhotoId;
+        // The sort is saved with the project, and may have changed since this copy was read.
+        if (stored is not null) (_project.ReferenceSort, _project.ReferenceSortAscending) = (stored.ReferenceSort, stored.ReferenceSortAscending);
         var selected = Gallery.SelectedItems.OfType<ReferenceTile>().Select(t => t.Reference.Id).ToHashSet(Ids.Comparer);
         var pictureHeight = GalleryTileSize.PictureHeight(_tileSize);
-        _tiles = entries.Select(e => new ReferenceTile(e)
+        var sorted = ReferenceOrder.Sorted(entries, ReferenceSort.Of(_project), ReferenceSort.IsAscending(_project));
+        _tiles = sorted.Select(e => new ReferenceTile(e)
         {
             IsProjectPhoto = Ids.Comparer.Equals(e.Reference.Id, photoId) && ProjectPhotoEntry.CanBe(e.Reference),
             PictureHeight = pictureHeight,
@@ -216,8 +221,80 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
     private static readonly string[] KindOrder =
         [ReferenceKind.Image, ReferenceKind.Pdf, ReferenceKind.Markdown, ReferenceKind.Webpage, ReferenceKind.VideoLink, ReferenceKind.TextSnippet, ReferenceKind.Note];
 
+    // MARK: Sorting (#116)
+
+    private void BuildSortMenu()
+    {
+        var sort = ReferenceSort.Of(_project);
+        var ascending = ReferenceSort.IsAscending(_project);
+        SortButton.Content = new StackPanel
+        {
+            Orientation = Orientation.Horizontal, Spacing = 8,
+            Children = { new FontIcon { Glyph = "\uE8CB", FontSize = 14 }, new TextBlock { Text = ReferenceSort.DisplayName(sort) } },
+        };
+        SortMenu.Items.Clear();
+        foreach (var choice in ReferenceSort.All)
+        {
+            var item = new RadioMenuFlyoutItem { Text = ReferenceSort.DisplayName(choice), GroupName = "sort", IsChecked = choice == sort };
+            item.Click += async (_, _) => await SortAsync((s, p) => ProjectService.SetReferenceSort(s, p, choice));
+            SortMenu.Items.Add(item);
+        }
+        SortMenu.Items.Add(new MenuFlyoutSeparator());
+        foreach (var (text, value) in new[] { ("Ascending", true), ("Descending", false) })
+        {
+            var item = new RadioMenuFlyoutItem
+            {
+                Text = text, GroupName = "direction", IsEnabled = ReferenceSort.HasDirection(sort),
+                IsChecked = ReferenceSort.HasDirection(sort) && ascending == value,
+            };
+            item.Click += async (_, _) => await SortAsync((s, p) => ProjectService.SetReferencesAscending(s, p, value));
+            SortMenu.Items.Add(item);
+        }
+    }
+
+    /// <summary>Changes how the project is sorted, then shows the tiles in the new order.</summary>
+    private async Task SortAsync(Action<LibraryStore, Project> change)
+    {
+        try
+        {
+            _services.WithStore(s => { change(s, _project); return 0; });
+        }
+        catch (Exception error) when (error is ProjectException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            await ShowMessage("Couldn't Sort References", error.Message);
+            return;
+        }
+        await ChangedAsync();
+    }
+
+    /// <summary>
+    /// Moves tiles beside a target, or to the start or end, as the new custom
+    /// order. While sorted by Name or Date Added, this starts from the order on screen.
+    /// </summary>
+    private async Task ArrangeAsync(List<string>? order)
+    {
+        if (order is null) return;
+        try
+        {
+            _services.WithStore(s => { ProjectService.ArrangeReferences(s, _project, order); return 0; });
+        }
+        catch (Exception error) when (error is ProjectException or Microsoft.Data.Sqlite.SqliteException)
+        {
+            await ShowMessage("Couldn't Rearrange References", error.Message);
+            return;
+        }
+        await ChangedAsync();
+    }
+
+    private List<string> Order => _tiles.Select(t => t.Reference.Id).ToList();
+
+    private Task MoveToEndAsync(IEnumerable<ReferenceTile> tiles, bool toEnd) =>
+        ArrangeAsync(ReferenceOrder.Moving(tiles.Select(t => t.Reference.Id), toEnd,
+            Gallery.Items.OfType<ReferenceTile>().Select(t => t.Reference.Id).ToList(), Order));
+
     private void BuildFilterBar(int visibleCount)
     {
+        BuildSortMenu();
         var counts = _tiles.GroupBy(t => t.Reference.Kind).ToDictionary(g => g.Key, g => g.Count());
         TypeButton.Content = _kind is null ? $"All Types ({_tiles.Count})" : $"{ReferenceText.KindPlural(_kind)} ({counts.GetValueOrDefault(_kind)})";
         TypeMenu.Items.Clear();
@@ -319,6 +396,22 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
 
     private void View_DragOver(object sender, DragEventArgs e)
     {
+        if (_draggingIds is not null && e.DataView.Contains(AppServices.ReferencesDragFormat))
+        {
+            // Tiles from this grid, dropped beside another, rearrange it (#116).
+            if (DropPlace(e.GetPosition(Gallery)) is { } place)
+            {
+                e.AcceptedOperation = DataPackageOperation.Move;
+                e.DragUIOverride.IsCaptionVisible = false;
+                ShowDropLine(place.Bounds, place.After);
+            }
+            else
+            {
+                e.AcceptedOperation = DataPackageOperation.None;
+                DropLine.Visibility = Visibility.Collapsed;
+            }
+            return;
+        }
         if (e.DataView.Contains(AppServices.TagDragFormat))
         {
             // A tag from the sidebar, dropped on a tile, tags it (and the rest of the selection, if it's selected).
@@ -341,12 +434,20 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
         }
     }
 
+    private void View_DragLeave(object sender, DragEventArgs e) => DropLine.Visibility = Visibility.Collapsed;
+
     private async void View_Drop(object sender, DragEventArgs e)
     {
+        DropLine.Visibility = Visibility.Collapsed;
         var deferral = e.GetDeferral();
         try
         {
-            if (e.DataView.Contains(AppServices.TagDragFormat))
+            if (_draggingIds is { } dragging && e.DataView.Contains(AppServices.ReferencesDragFormat))
+            {
+                if (DropPlace(e.GetPosition(Gallery)) is { } place)
+                    await ArrangeAsync(ReferenceOrder.Moving(dragging, place.Tile.Reference.Id, place.After, Order));
+            }
+            else if (e.DataView.Contains(AppServices.TagDragFormat))
                 await DropTagAsync(e);
             else if (CaptureReader.CanCapture(e.DataView))
                 await CaptureAsync(e.DataView);
@@ -373,6 +474,31 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
             return;
         }
         await ChangedAsync();
+    }
+
+    /// <summary>
+    /// Where dragged tiles would land: beside the tile under the point, before it
+    /// over its left half and after it over its right half. Null over a tile being dragged.
+    /// </summary>
+    private (ReferenceTile Tile, bool After, Windows.Foundation.Rect Bounds)? DropPlace(Windows.Foundation.Point point)
+    {
+        foreach (var tile in Gallery.Items.OfType<ReferenceTile>())
+        {
+            if (Gallery.ContainerFromItem(tile) is not FrameworkElement container) continue;
+            var bounds = container.TransformToVisual(Gallery).TransformBounds(new Windows.Foundation.Rect(0, 0, container.ActualWidth, container.ActualHeight));
+            if (!bounds.Contains(point)) continue;
+            if (_draggingIds is { } dragging && dragging.Contains(tile.Reference.Id, Ids.Comparer)) return null;
+            return (tile, point.X > bounds.X + bounds.Width / 2, bounds);
+        }
+        return null;
+    }
+
+    private void ShowDropLine(Windows.Foundation.Rect bounds, bool after)
+    {
+        DropLine.Height = bounds.Height;
+        Canvas.SetLeft(DropLine, (after ? bounds.Right : bounds.Left) - DropLine.Width / 2);
+        Canvas.SetTop(DropLine, bounds.Top);
+        DropLine.Visibility = Visibility.Visible;
     }
 
     /// <summary>The tile under a point in the gallery, if any.</summary>
@@ -458,6 +584,16 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
         }
         e.Data.SetData(AppServices.ReferencesDragFormat, string.Join(",", ids));
         e.Data.RequestedOperation = DataPackageOperation.Move | DataPackageOperation.Copy;
+        _draggingIds = ids;
+    }
+
+    /// <summary>The references being dragged from this grid, which can be dropped beside another tile to rearrange them.</summary>
+    private List<string>? _draggingIds;
+
+    private void Gallery_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        _draggingIds = null;
+        DropLine.Visibility = Visibility.Collapsed;
     }
 
     // MARK: The selection rectangle
@@ -780,6 +916,8 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
         menu.Items.Add(only);
 
         menu.Items.Add(new MenuFlyoutSeparator());
+        Add("Move to Start", () => MoveToEndAsync(new[] { tile }, toEnd: false));
+        Add("Move to End", () => MoveToEndAsync(new[] { tile }, toEnd: true));
         menu.Items.Add(TransferMenu([tile], TransferMode.Move));
         menu.Items.Add(TransferMenu([tile], TransferMode.Copy));
         if (EntrySheetRules.CanShow(reference))
@@ -799,6 +937,12 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
         editTags.Click += async (_, _) => await EditTagsAsync(tiles);
         menu.Items.Add(editTags);
         menu.Items.Add(TagsMenu(tiles));
+        var toStart = new MenuFlyoutItem { Text = "Move to Start" };
+        toStart.Click += async (_, _) => await MoveToEndAsync(tiles, toEnd: false);
+        menu.Items.Add(toStart);
+        var toEnd = new MenuFlyoutItem { Text = "Move to End" };
+        toEnd.Click += async (_, _) => await MoveToEndAsync(tiles, toEnd: true);
+        menu.Items.Add(toEnd);
         menu.Items.Add(TransferMenu(tiles, TransferMode.Move));
         menu.Items.Add(TransferMenu(tiles, TransferMode.Copy));
         var images = tiles.Where(t => EntrySheetRules.CanShow(t.Reference)).ToList();

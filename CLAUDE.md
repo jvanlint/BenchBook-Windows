@@ -127,7 +127,7 @@ tests\BenchBook.Pdf.Tests\  PDF tests, on PDFs made with PDFium itself
 
 `..\BenchBook\spec\changes.md` lists what the Mac has gained since 1.0. Note
 here what's been brought across (the spec asks for it to be noted in the
-Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought across except reading schema 10.0.0 files (below):
+Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below are being brought across one by one (#35 to #39):
 
 - **Done:** library schema 6.0.0 in the store, backups and restore: build
   photos and their tags and notes, kits, kits in projects (project
@@ -267,10 +267,18 @@ Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought 
   corner handles, which resize it from the opposite corner. Clicks hit only
   its lines. Its colour is remembered like the other kinds'. Export draws it
   and lists it in Markup Notes when it has text.
-- **Not done:** Mac 1.9.0 writes project files and backups as schema
-  10.0.0 (Mac #111, Mac-only iCloud preparation; nothing in the files
-  changes). Windows refuses a newer major version, so it can't import them
-  yet. The user chose to leave it for now (2026-12-24).
+- **Done:** sorting references, schema 11.0.0 (#37, Mac #116; migration
+  step 7, `Core\Projects\ReferenceOrder.cs`, `LibraryStore.Sorting.cs`).
+  Schema 10.0.0 (Mac #111) changed only the Mac's store, so its files read
+  as they are; the 10.0.0 and 11.0.0 fixtures are in the tests. A Sort menu
+  at the end of the References filter bar (Name, Date Added, Custom Order,
+  Ascending, Descending); Windows has no View menu, so there's no View ›
+  Sort By. Tiles dragged within the grid land beside the tile they're
+  dropped on, with a line in the gap (`DropLine`), and Move to Start / Move
+  to End are on the right-click menu. `TableMap` leaves `referenceSort`,
+  `referenceSortAscending` and `sortIndex` alone on update, so a copy read
+  earlier can't put back an old order; only their own statements write
+  them. Moving a reference clears its place.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.
