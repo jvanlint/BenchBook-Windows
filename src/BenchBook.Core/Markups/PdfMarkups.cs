@@ -15,18 +15,62 @@ public readonly record struct PageRect(double X, double Y, double Width, double 
     public PageRect Inflate(double by) => new(X - by, Y - by, Width + by * 2, Height + by * 2);
 
     public bool Contains(PagePoint p) => p.X >= X && p.X <= Right && p.Y >= Y && p.Y <= Top;
+
+    /// <summary>The same rectangle with a positive width and height.</summary>
+    public PageRect Standardized() => new(Math.Min(X, Right), Math.Min(Y, Top), Math.Abs(Width), Math.Abs(Height));
+
+    /// <summary>Where the two overlap, or null where they don't touch.</summary>
+    public PageRect? Intersection(PageRect other)
+    {
+        var (a, b) = (Standardized(), other.Standardized());
+        var (x, y) = (Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
+        var (right, top) = (Math.Min(a.Right, b.Right), Math.Min(a.Top, b.Top));
+        return right < x || top < y ? null : new PageRect(x, y, right - x, top - y);
+    }
+}
+
+/// <summary>
+/// A corner of a markup's box, where a cross's resize handles are. Page
+/// coordinates run upwards, so the top is the larger y.
+/// </summary>
+public enum MarkupCorner { TopLeft, TopRight, BottomLeft, BottomRight }
+
+public static class MarkupCorners
+{
+    public static readonly IReadOnlyList<MarkupCorner> All = [MarkupCorner.TopLeft, MarkupCorner.TopRight, MarkupCorner.BottomLeft, MarkupCorner.BottomRight];
+
+    public static PagePoint Point(this MarkupCorner corner, PageRect rect) => corner switch
+    {
+        MarkupCorner.TopLeft => new(rect.X, rect.Top),
+        MarkupCorner.TopRight => new(rect.Right, rect.Top),
+        MarkupCorner.BottomLeft => new(rect.X, rect.Y),
+        _ => new(rect.Right, rect.Y),
+    };
+
+    /// <summary>The corner across from this one, which stays put while this one is dragged.</summary>
+    public static MarkupCorner Opposite(this MarkupCorner corner) => corner switch
+    {
+        MarkupCorner.TopLeft => MarkupCorner.BottomRight,
+        MarkupCorner.TopRight => MarkupCorner.BottomLeft,
+        MarkupCorner.BottomLeft => MarkupCorner.TopRight,
+        _ => MarkupCorner.TopLeft,
+    };
 }
 
 public static class MarkupKinds
 {
-    public const string Note = "note", Highlight = "highlight", Arrow = "arrow";
+    /// <summary>
+    /// A cross (#118) is a big X over a box, for a part of the page that doesn't
+    /// apply. Versions before it read it as a note.
+    /// </summary>
+    public const string Note = "note", Highlight = "highlight", Arrow = "arrow", Cross = "cross";
 
     /// <summary>The colours a markup can be.</summary>
     public static readonly IReadOnlyList<string> Colors = ["yellow", "orange", "red", "pink", "green", "blue"];
 
-    public static string DefaultColor(string kind) => kind == Arrow ? "red" : "yellow";
+    public static string DefaultColor(string kind) => kind is Arrow or Cross ? "red" : "yellow";
 
-    public static string Name(string kind) => kind switch { Note => "Note", Highlight => "Highlight", Arrow => "Arrow", _ => kind };
+    public static string Name(string kind) => kind switch { Note => "Note", Highlight => "Highlight", Arrow => "Arrow", Cross => "Cross Out", _ => kind };
 }
 
 /// <summary>Sizes and hit testing for PDF markups, in page points (behaviour.md, "PDF markups").</summary>
@@ -91,12 +135,65 @@ public static class MarkupGeometry
     {
         MarkupKinds.Note => rect.Inflate(tolerance).Contains(point),
         MarkupKinds.Highlight => DistanceToLine(point, points) <= HighlightWidth / 2 + tolerance,
+        // Only the X's lines, so the page under it can still be clicked.
+        MarkupKinds.Cross => CrossLines(rect).Any(line => DistanceToLine(point, line) <= CrossLineWidth(rect) / 2 + tolerance),
         _ => DistanceToLine(point, points) <= ArrowWidth / 2 + tolerance,
     };
 
-    /// <summary>The badge sits at a note's top-left corner, or at a stroke's first point.</summary>
+    // MARK: Crosses (#118)
+
+    /// <summary>A cross's handles are this big, in page points, on each corner of the selected cross.</summary>
+    public const double HandleSize = 8;
+    /// <summary>The smallest a cross can be made, in page points.</summary>
+    public const double MinimumCrossSide = 12;
+
+    /// <summary>A cross's line gets thicker as it grows, from 3 to 24 points.</summary>
+    public static double CrossLineWidth(PageRect rect) => Math.Min(Math.Max(Math.Min(rect.Width, rect.Height) * 0.08, 3), 24);
+
+    /// <summary>The two diagonals, inset so the rounded ends stay inside the box.</summary>
+    public static IReadOnlyList<PagePoint>[] CrossLines(PageRect rect)
+    {
+        var inset = CrossLineWidth(rect) / 2;
+        var box = rect.Width > inset * 2 && rect.Height > inset * 2 ? rect.Inflate(-inset) : rect;
+        return [[new(box.X, box.Y), new(box.Right, box.Top)], [new(box.X, box.Top), new(box.Right, box.Y)]];
+    }
+
+    /// <summary>
+    /// The box from a fixed corner to a dragged point. <paramref name="square"/>
+    /// (Shift) makes both sides the longer one, away from the fixed corner. Each
+    /// side is at least <see cref="MinimumCrossSide"/>, and the box stays on the page.
+    /// </summary>
+    public static PageRect CrossRect(PagePoint anchor, PagePoint point, bool square, PageRect page)
+    {
+        point = Clamp(point, page);
+        double dx = point.X - anchor.X, dy = point.Y - anchor.Y;
+        if (square)
+        {
+            var side = Math.Max(Math.Abs(dx), Math.Abs(dy));
+            dx = dx < 0 ? -side : side;
+            dy = dy < 0 ? -side : side;
+        }
+        if (Math.Abs(dx) < MinimumCrossSide) dx = dx < 0 ? -MinimumCrossSide : MinimumCrossSide;
+        if (Math.Abs(dy) < MinimumCrossSide) dy = dy < 0 ? -MinimumCrossSide : MinimumCrossSide;
+        var rect = new PageRect(anchor.X, anchor.Y, dx, dy).Standardized();
+        return rect.Intersection(page) ?? rect;
+    }
+
+    /// <summary>The handle of <paramref name="rect"/> at the point, if any.</summary>
+    public static MarkupCorner? Corner(PagePoint point, PageRect rect, double tolerance)
+    {
+        var reach = HandleSize / 2 + tolerance;
+        foreach (var corner in MarkupCorners.All)
+        {
+            var handle = corner.Point(rect);
+            if (Math.Abs(point.X - handle.X) <= reach && Math.Abs(point.Y - handle.Y) <= reach) return corner;
+        }
+        return null;
+    }
+
+    /// <summary>The badge sits at a note's or a cross's top-left corner, or at a stroke's first point.</summary>
     public static PagePoint BadgeCentre(Markup markup) =>
-        markup.Kind == MarkupKinds.Note || markup.Points.Length < 2
+        markup.Kind is MarkupKinds.Note or MarkupKinds.Cross || markup.Points.Length < 2
             ? new PagePoint(markup.X, markup.Y + markup.Height)
             : new PagePoint(markup.Points[0], markup.Points[1]);
 
@@ -196,6 +293,26 @@ public static class PdfMarkups
         return markup;
     }
 
+    /// <summary>A cross over the box, kept on the page (#118). Null for a box too small to be deliberate.</summary>
+    public static Markup? AddCross(LibraryStore store, string referenceId, int page, PageRect rect, PageRect pageBounds, string color)
+    {
+        if (rect.Intersection(pageBounds) is not { } box || Math.Sqrt(box.Width * box.Width + box.Height * box.Height) < MarkupGeometry.MinimumStrokeLength) return null;
+        var markup = New(referenceId, page, MarkupKinds.Cross, color, box, []);
+        store.InsertMarkup(markup);
+        return markup;
+    }
+
+    /// <summary>Gives a cross a new box, kept on the page and no smaller than <see cref="MarkupGeometry.MinimumCrossSide"/>.</summary>
+    public static void Resize(LibraryStore store, Markup markup, PageRect rect, PageRect pageBounds)
+    {
+        if (markup.Kind != MarkupKinds.Cross || rect.Standardized().Intersection(pageBounds) is not { } box) return;
+        box = box with { Width = Math.Max(box.Width, MarkupGeometry.MinimumCrossSide), Height = Math.Max(box.Height, MarkupGeometry.MinimumCrossSide) };
+        if (box == MarkupGeometry.RectOf(markup)) return;
+        (markup.X, markup.Y, markup.Width, markup.Height) = (box.X, box.Y, box.Width, box.Height);
+        markup.UpdatedAt = IsoDate.Now();
+        store.UpdateMarkup(markup);
+    }
+
     /// <summary>Moves a markup as far as its page allows.</summary>
     public static void Move(LibraryStore store, Markup markup, double dx, double dy, PageRect pageBounds)
     {
@@ -235,7 +352,7 @@ public static class PdfMarkups
         store.UpdateMarkup(markup);
     }
 
-    /// <summary>Highlights and arrows with text: they keep their number in an export, and are listed in Markup Notes.</summary>
+    /// <summary>Highlights, arrows and crosses with text: they keep their number in an export, and are listed in Markup Notes.</summary>
     public static bool IsListed(Markup markup) => markup.Kind != MarkupKinds.Note && markup.Text.Trim().Length > 0;
 
     private static Markup New(string referenceId, int page, string kind, string color, PageRect rect, IReadOnlyList<PagePoint> points)

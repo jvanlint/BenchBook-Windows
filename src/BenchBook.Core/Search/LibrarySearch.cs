@@ -234,6 +234,7 @@ public sealed class LibrarySearch
         "note" => "Note",
         "highlight" => "Highlight",
         "arrow" => "Arrow",
+        "cross" => "Cross Out",
         _ => kind,
     };
 

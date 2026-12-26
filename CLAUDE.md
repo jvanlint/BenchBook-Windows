@@ -260,6 +260,13 @@ Windows project, not there). As of Mac `d0d550e` (1.9.0), everything is brought 
   is left or Enter is pressed, and on saving, in the kit editor, kit CSV
   import and the aftermarket editor's Scale or Fits (only a scale before the
   first comma). `KitIdentity.ScaleKey` compares scales tidied.
+- **Done:** Cross Out on PDFs (#36, Mac #118; `MarkupKinds.Cross`,
+  `MarkupGeometry.CrossRect`/`Corner`, `PdfMarkups.AddCross`/`Resize`).
+  Kind `cross`, no schema change. The PDF viewer's Cross Out tool (after
+  Arrow) drags a box, Shift for a square; a selected cross shows its box and
+  corner handles, which resize it from the opposite corner. Clicks hit only
+  its lines. Its colour is remembered like the other kinds'. Export draws it
+  and lists it in Markup Notes when it has text.
 - **Not done:** Mac 1.9.0 writes project files and backups as schema
   10.0.0 (Mac #111, Mac-only iCloud preparation; nothing in the files
   changes). Windows refuses a newer major version, so it can't import them

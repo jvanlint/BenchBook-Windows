@@ -151,11 +151,26 @@ public static class PdfExporter
                 Pdfium.FPDFPage_InsertObject(page, head);
                 break;
 
+            case MarkupKinds.Cross:
+                // Both diagonals, with round caps, at 85% opacity.
+                var crossBox = MarkupGeometry.RectOf(markup);
+                foreach (var diagonal in MarkupGeometry.CrossLines(crossBox))
+                {
+                    var line = Pdfium.FPDFPageObj_CreateNewPath((float)diagonal[0].X, (float)diagonal[0].Y);
+                    Pdfium.FPDFPath_LineTo(line, (float)diagonal[1].X, (float)diagonal[1].Y);
+                    Pdfium.FPDFPageObj_SetStrokeColor(line, r, g, b, 217);
+                    Pdfium.FPDFPageObj_SetStrokeWidth(line, (float)MarkupGeometry.CrossLineWidth(crossBox));
+                    Pdfium.FPDFPageObj_SetLineCap(line, Pdfium.LineCapRound);
+                    Pdfium.FPDFPath_SetDrawMode(line, Pdfium.FillNone, true);
+                    Pdfium.FPDFPage_InsertObject(page, line);
+                }
+                break;
+
             default:
                 return; // A kind from a newer BenchBook isn't drawn.
         }
 
-        // Highlights and arrows with text keep their number; the list says what it means.
+        // Highlights, arrows and crosses with text keep their number; the list says what it means.
         if (PdfMarkups.IsListed(markup)) Badge(doc, page, bold, number, MarkupGeometry.BadgeCentre(markup, crop), markup.Color, measure);
     }
 

@@ -122,6 +122,19 @@ public class PdfTests
     }
 
     [Fact]
+    public void ACrossWithTextIsDrawnAndListed()
+    {
+        // Cross Out (#118): its X is drawn on the page, and its text in Markup Notes.
+        var original = TestPdfs.Make(("Step 4", 0, null));
+        var exported = PdfExporter.Export(original, [TestPdfs.Markup("cross", 0, 100, 100, 200, 150, [], "Not this option", "red", order: 1)],
+            TestPdfs.Font("arial.ttf"), TestPdfs.Font("arialbd.ttf"), TestPdfs.Measure);
+        using var pdf = PdfDocument.Open(exported);
+        Assert.Equal(2, pdf.Pages.Count);
+        Assert.Contains(pdf.Find("Cross Out"), m => m.Page == 1);
+        Assert.Contains(pdf.Find("Not this option"), m => m.Page == 1);
+    }
+
+    [Fact]
     public void WithNothingToListThereAreNoExtraPages()
     {
         var original = TestPdfs.Make(("Page", 0, null));

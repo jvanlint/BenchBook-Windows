@@ -52,7 +52,7 @@ internal sealed partial class PdfViewerWindow : Window
     /// <summary>Page points to layout units at 100%: a point is 1/72 inch, a unit 1/96.</summary>
     private const double K = 96.0 / 72.0;
 
-    private enum Tool { Select, Note, Highlight, Arrow }
+    private enum Tool { Select, Note, Highlight, Arrow, Cross }
 
     private sealed class PageView
     {
@@ -145,12 +145,12 @@ internal sealed partial class PdfViewerWindow : Window
         commands.PrimaryCommands.Add(_previous);
         commands.PrimaryCommands.Add(_next);
         commands.PrimaryCommands.Add(new AppBarSeparator());
-        foreach (var (tool, glyph, label) in new[] { (Tool.Select, "\uE8B0", "Select"), (Tool.Note, "\uE70B", "Note"), (Tool.Highlight, "\uE7E6", "Highlight"), (Tool.Arrow, "\uE72A", "Arrow") })
+        foreach (var (tool, glyph, label) in new[] { (Tool.Select, "\uE8B0", "Select"), (Tool.Note, "\uE70B", "Note"), (Tool.Highlight, "\uE7E6", "Highlight"), (Tool.Arrow, "\uE72A", "Arrow"), (Tool.Cross, "\uE711", "Cross Out") })
         {
             var button = new AppBarToggleButton { Label = label, Icon = new FontIcon { Glyph = glyph }, IsChecked = tool == Tool.Select };
             ToolTipService.SetToolTip(button, tool == Tool.Select
-                ? "Select, or add a note, highlight or arrow. Hold Shift for a straight highlight. Esc stops drawing."
-                : label);
+                ? "Select, or add a note, highlight, arrow or cross. Hold Shift for a straight highlight or a square cross. Esc stops drawing."
+                : tool == Tool.Cross ? "Cross Out: drag a box to cross it out. Hold Shift for a square." : label);
             button.Click += (_, _) => SetTool(tool);
             _toolButtons[tool] = button;
             commands.PrimaryCommands.Add(button);
@@ -567,7 +567,7 @@ internal sealed partial class PdfViewerWindow : Window
     }
 
     /// <summary>Draws a page's markups, and its find matches, on its overlay.</summary>
-    private void DrawMarkups(PageView view, Markup? moving = null, double dx = 0, double dy = 0, IReadOnlyList<PagePoint>? stroke = null, string? strokeKind = null)
+    private void DrawMarkups(PageView view, Markup? moving = null, double dx = 0, double dy = 0, IReadOnlyList<PagePoint>? stroke = null, string? strokeKind = null, Markup? preview = null)
     {
         view.Overlay.Children.Clear();
         var info = view.Info;
@@ -592,20 +592,30 @@ internal sealed partial class PdfViewerWindow : Window
             {
                 number++;
                 if (markup.PageIndex != info.Index) continue;
+                // A cross being resized is drawn as its preview instead.
+                if (preview is not null && preview.Id == markup.Id) { DrawMarkup(view.Overlay, info, preview, number, true); continue; }
                 var shown = markup == moving ? Offset(markup, dx, dy) : markup;
                 DrawMarkup(view.Overlay, info, shown, number, markup.Id == _selected);
             }
         }
         if (stroke is { Count: > 0 } && strokeKind is not null)
         {
-            var preview = new Markup
+            var strokePreview = new Markup
             {
                 Id = "", CreatedAt = default, UpdatedAt = default, ReferenceId = "", PageIndex = info.Index, Kind = strokeKind,
                 Color = ColourFor(strokeKind), X = 0, Y = 0, Width = 0, Height = 0, Points = MarkupGeometry.Flatten(stroke), Text = "",
             };
-            DrawMarkup(view.Overlay, info, preview, 0, false);
+            DrawMarkup(view.Overlay, info, strokePreview, 0, false);
         }
+        if (preview is not null && preview.Id.Length == 0 && preview.PageIndex == info.Index) DrawMarkup(view.Overlay, info, preview, 0, false);
     }
+
+    /// <summary>A cross that isn't saved yet, or a saved one with a new box while it's resized.</summary>
+    private Markup CrossPreview(Markup? of, int page, PageRect rect) => new()
+    {
+        Id = of?.Id ?? "", CreatedAt = default, UpdatedAt = default, ReferenceId = "", PageIndex = page, Kind = MarkupKinds.Cross,
+        Color = of?.Color ?? ColourFor(MarkupKinds.Cross), X = rect.X, Y = rect.Y, Width = rect.Width, Height = rect.Height, Points = [], Text = of?.Text ?? "",
+    };
 
     private static Markup Offset(Markup m, double dx, double dy) => new()
     {
@@ -661,10 +671,43 @@ internal sealed partial class PdfViewerWindow : Window
                 foreach (var point in new[] { tip, left, right }) head.Points.Add(ToOverlay(info, point));
                 overlay.Children.Add(head);
                 break;
+            case MarkupKinds.Cross:
+                var crossBox = MarkupGeometry.RectOf(markup);
+                foreach (var diagonal in MarkupGeometry.CrossLines(crossBox))
+                {
+                    var from = ToOverlay(info, diagonal[0]);
+                    var to = ToOverlay(info, diagonal[1]);
+                    overlay.Children.Add(new Line
+                    {
+                        X1 = from.X, Y1 = from.Y, X2 = to.X, Y2 = to.Y, Stroke = new SolidColorBrush(Windows.UI.Color.FromArgb(217, r, g, b)),
+                        StrokeThickness = MarkupGeometry.CrossLineWidth(crossBox), StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
+                    });
+                }
+                break;
             default:
                 return;
         }
-        if (selected)
+        if (selected && markup.Kind == MarkupKinds.Cross)
+        {
+            // Its box, with a handle on each corner to resize it by.
+            var box = MarkupGeometry.RectOf(markup);
+            var accent = (Brush)Application.Current.Resources["AccentFillColorDefaultBrush"];
+            var boxCorner = ToOverlay(info, new PagePoint(box.X, box.Top));
+            var outline = new Rectangle { Width = box.Width, Height = box.Height, StrokeThickness = 1, StrokeDashArray = [4, 3], Stroke = accent };
+            Canvas.SetLeft(outline, boxCorner.X);
+            Canvas.SetTop(outline, boxCorner.Y);
+            overlay.Children.Add(outline);
+            var size = MarkupGeometry.HandleSize;
+            foreach (var corner in MarkupCorners.All)
+            {
+                var handleCentre = ToOverlay(info, corner.Point(box));
+                var handle = new Rectangle { Width = size, Height = size, Fill = new SolidColorBrush(Microsoft.UI.Colors.White), Stroke = accent, StrokeThickness = 1 };
+                Canvas.SetLeft(handle, handleCentre.X - size / 2);
+                Canvas.SetTop(handle, handleCentre.Y - size / 2);
+                overlay.Children.Add(handle);
+            }
+        }
+        else if (selected)
         {
             var rect = MarkupGeometry.RectOf(markup).Inflate(4);
             var corner = ToOverlay(info, new PagePoint(rect.X, rect.Top));
@@ -717,13 +760,16 @@ internal sealed partial class PdfViewerWindow : Window
         UpdateColourButton();
     }
 
-    private enum Drag { None, Stroke, Move, Pan }
+    private enum Drag { None, Stroke, Move, Pan, Cross, Resize }
 
     private Drag _drag;
     private PagePoint _dragStart;
     private readonly List<PagePoint> _stroke = [];
     private (double Dx, double Dy) _moveOffset;
     private Windows.Foundation.Point _panStart;
+    // A cross being drawn or resized: the corner that stays put, and its box so far (null until the pointer moves).
+    private PagePoint _crossAnchor;
+    private PageRect? _crossRect;
     private double _panX, _panY;
 
     private double Tolerance => 6 / (K * Math.Max(_scroller.ZoomFactor, 0.05));
@@ -748,13 +794,26 @@ internal sealed partial class PdfViewerWindow : Window
                 Changed(note.Id, focusText: true);
                 e.Handled = true;
                 return;
+            case Tool.Cross:
+                _drag = Drag.Cross;
+                _crossAnchor = point;
+                _crossRect = null;
+                break;
             case Tool.Highlight or Tool.Arrow:
                 _drag = Drag.Stroke;
                 _stroke.Clear();
                 _stroke.Add(point);
                 break;
             default:
-                if (HitTest(view.Info, ToPage(view.Info, current.Position)) is { } hit)
+                // A selected cross's corner handle resizes it.
+                if (_showMarkups.IsChecked == true && Selected() is { Kind: MarkupKinds.Cross } cross && cross.PageIndex == view.Info.Index
+                    && MarkupGeometry.Corner(ToPage(view.Info, current.Position), MarkupGeometry.RectOf(cross), Tolerance) is { } corner)
+                {
+                    _drag = Drag.Resize;
+                    _crossAnchor = corner.Opposite().Point(MarkupGeometry.RectOf(cross));
+                    _crossRect = null;
+                }
+                else if (HitTest(view.Info, ToPage(view.Info, current.Position)) is { } hit)
                 {
                     Select(hit.Id);
                     _drag = Drag.Move;
@@ -792,6 +851,12 @@ internal sealed partial class PdfViewerWindow : Window
                 _moveOffset = MarkupGeometry.ClampedOffset(point.X - _dragStart.X, point.Y - _dragStart.Y, MarkupGeometry.RectOf(markup), view.Info.Crop);
                 DrawMarkups(view, markup, _moveOffset.Dx, _moveOffset.Dy);
                 break;
+            case Drag.Cross or Drag.Resize:
+                // Shift makes it square.
+                var rect = MarkupGeometry.CrossRect(_crossAnchor, point, e.KeyModifiers.HasFlag(VirtualKeyModifiers.Shift), view.Info.Crop);
+                _crossRect = rect;
+                DrawMarkups(view, preview: CrossPreview(_drag == Drag.Resize ? Selected() : null, view.Info.Index, rect));
+                break;
             case Drag.Pan:
                 var now = e.GetCurrentPoint(_scroller).Position;
                 _scroller.ChangeView(_panX - (now.X - _panStart.X), _panY - (now.Y - _panStart.Y), null, disableAnimation: true);
@@ -806,6 +871,8 @@ internal sealed partial class PdfViewerWindow : Window
         var drag = _drag;
         var points = _stroke.ToList();
         var offset = _moveOffset;
+        var crossRect = _crossRect;
+        _crossRect = null;
         // Clear the drag first: releasing the pointer raises PointerCaptureLost straight away.
         _drag = Drag.None;
         _stroke.Clear();
@@ -821,6 +888,19 @@ internal sealed partial class PdfViewerWindow : Window
                 if (added is null) { DrawMarkups(view); return; } // Too short: a click.
                 Changed(added.Id);
                 break;
+            case Drag.Cross:
+                // A click without a drag draws nothing.
+                var crossed = crossRect is { } box
+                    ? _services.WithStore(s => PdfMarkups.AddCross(s, _entry.Reference.Id, view.Info.Index, box, view.Info.Crop, ColourFor(MarkupKinds.Cross)))
+                    : null;
+                if (crossed is null) { DrawMarkups(view); return; }
+                Changed(crossed.Id);
+                break;
+            case Drag.Resize when Selected() is { } resized:
+                if (crossRect is not { } newBox || newBox == MarkupGeometry.RectOf(resized)) { DrawMarkups(view); return; }
+                _services.WithStore(s => { PdfMarkups.Resize(s, resized, newBox, view.Info.Crop); return 0; });
+                Changed(resized.Id);
+                break;
             case Drag.Move when Selected() is { } markup:
                 if (offset == (0, 0)) { DrawMarkups(view); return; }
                 _services.WithStore(s => { PdfMarkups.Move(s, markup, offset.Dx, offset.Dy, view.Info.Crop); return 0; });
@@ -832,8 +912,9 @@ internal sealed partial class PdfViewerWindow : Window
     private void CancelDrag(PageView view)
     {
         if (_drag == Drag.None) return;
-        if (_drag is Drag.Stroke or Drag.Move) DrawMarkups(view);
+        if (_drag is Drag.Stroke or Drag.Move or Drag.Cross or Drag.Resize) DrawMarkups(view);
         _drag = Drag.None;
+        _crossRect = null;
         _stroke.Clear();
     }
 
@@ -870,7 +951,7 @@ internal sealed partial class PdfViewerWindow : Window
     // MARK: Colour
 
     /// <summary>The colour of the selected markup, and of new ones of the tool's kind.</summary>
-    private string ColourKind => Selected()?.Kind ?? _tool switch { Tool.Arrow => MarkupKinds.Arrow, Tool.Highlight => MarkupKinds.Highlight, _ => MarkupKinds.Note };
+    private string ColourKind => Selected()?.Kind ?? _tool switch { Tool.Arrow => MarkupKinds.Arrow, Tool.Highlight => MarkupKinds.Highlight, Tool.Cross => MarkupKinds.Cross, _ => MarkupKinds.Note };
 
     private void UpdateColourButton()
     {
@@ -917,7 +998,7 @@ internal sealed partial class PdfViewerWindow : Window
             _markupList.Children.Add(new TextBlock { Text = "No Markups", Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
             _markupList.Children.Add(new TextBlock
             {
-                Text = "Choose Note, Highlight or Arrow in the toolbar, then click or drag on a page.",
+                Text = "Choose Note, Highlight, Arrow or Cross Out in the toolbar, then click or drag on a page.",
                 TextWrapping = TextWrapping.Wrap, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
             });
             return;
@@ -949,7 +1030,7 @@ internal sealed partial class PdfViewerWindow : Window
                 var field = new TextBox
                 {
                     Text = markup.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48,
-                    PlaceholderText = markup.Kind switch { MarkupKinds.Note => "Write a note", MarkupKinds.Highlight => "Describe this highlight", _ => "What does it point to?" },
+                    PlaceholderText = markup.Kind switch { MarkupKinds.Note => "Write a note", MarkupKinds.Highlight => "Describe this highlight", MarkupKinds.Cross => "Why is it crossed out?", _ => "What does it point to?" },
                 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"{MarkupKinds.Name(markup.Kind)} {number}");
                 field.GotFocus += (_, _) =>
