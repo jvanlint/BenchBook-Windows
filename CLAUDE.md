@@ -428,6 +428,17 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have 
   left, so the table still fits the window; dragging its edge resizes the
   column after it. Widths are kept in `Settings.ColumnWidths` by table and
   column, and right-clicking the header offers Reset Column Widths.
+- **Windows only, not in the spec yet:** tables that scroll sideways, and
+  Notes columns (#40, from a tester). `ColumnLayout.Scroller` puts a table's
+  header and list in one horizontal ScrollViewer; the table fills the window
+  while it fits, and otherwise keeps `ColumnLayout.MinimumWidth` (fixed and
+  dragged columns at their width, flexible ones at 110 px). Only the list
+  scrolls up and down, so with a very wide table its vertical scroll bar is
+  at the table's right edge. A dragged column can now grow past the window.
+  The Kits and Aftermarket catalogues have a hideable Notes column after
+  Name, and Paints one at the end: the first line, " …" when there's more,
+  and the whole note as the tooltip (`TableRows.NotesCell`). Notes sort
+  with empty ones last.
 - **Done:** the Firefox extension (#21; `extension\`,
   `Browser\BrowserHost.cs`, `Core\Capture\BrowserCapture.cs`). The web part
   is the Mac's `WebExtension/` as of Mac `6acc0d4`, in English only, with a

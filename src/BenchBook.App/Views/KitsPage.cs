@@ -23,6 +23,7 @@ internal sealed partial class KitsPage : Page
         new("picture", "Picture", "48", Sorts: false),
         new("brand", "Brand", "1*", Hideable: false),
         new("name", "Name", "1.6*", Hideable: false),
+        new("notes", "Notes", "1*"),
         new("scale", "Scale", "60"),
         new("number", "Number", "80"),
         new("status", "Status", "120"),
@@ -101,10 +102,11 @@ internal sealed partial class KitsPage : Page
         root.Children.Add(title);
         Grid.SetRow(filters, 1);
         root.Children.Add(filters);
-        Grid.SetRow(_header, 2);
-        root.Children.Add(_header);
-        Grid.SetRow(_list, 3);
-        root.Children.Add(_list);
+        // The header and list scroll sideways together when the window is too narrow (#40).
+        var table = _layout.Scroller(_header, 10);
+        Grid.SetRow(table, 2);
+        Grid.SetRowSpan(table, 2);
+        root.Children.Add(table);
         Grid.SetRow(_empty, 3);
         root.Children.Add(_empty);
         Content = root;
@@ -202,6 +204,7 @@ internal sealed partial class KitsPage : Page
             "name" => Text(k => k.Name),
             "scale" => start.OrderBy(k => k.Scale is null).ThenBy(k => k.Scale ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
             "number" => start.OrderBy(k => k.Number is null).ThenBy(k => k.Number ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
+            "notes" => start.OrderBy(k => string.IsNullOrWhiteSpace(k.Notes)).ThenBy(k => TableRows.FirstLine(k.Notes), _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
             "status" => By(KitText.StatusSortKey),
             "rating" => start.OrderBy(k => KitText.Stars(k) is null).ThenBy(k => _ascending ? KitText.RatingSortKey(k) : -KitText.RatingSortKey(k)),
             "project" => start.OrderBy(k => ProjectName(k) is null).ThenBy(k => ProjectName(k) ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
@@ -309,6 +312,7 @@ internal sealed partial class KitsPage : Page
                 var name = TableRows.Text(kit.Name);
                 if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
                 return name;
+            case "notes": return TableRows.NotesCell(kit.Notes);
             case "scale": return TableRows.Text(kit.Scale ?? "", secondary: true);
             case "number": return TableRows.Text(kit.Number ?? "", secondary: true);
             case "status":

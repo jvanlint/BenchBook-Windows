@@ -70,6 +70,24 @@ internal static class TableRows
         return block;
     }
 
+    /// <summary>The first line of some notes, for a Notes column, or "" for none (#40).</summary>
+    public static string FirstLine(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return "";
+        var line = notes.Trim().Split('\n')[0].Trim();
+        // More to come is shown with "…", even when the first line itself fits.
+        return notes.Trim().Contains('\n') ? line + " …" : line;
+    }
+
+    /// <summary>A Notes cell: the first line, cut off with "…", and the whole note as its tooltip (#40).</summary>
+    public static TextBlock? NotesCell(string? notes)
+    {
+        if (string.IsNullOrWhiteSpace(notes)) return null;
+        var cell = Text(FirstLine(notes), secondary: true);
+        ToolTipService.SetToolTip(cell, notes.Trim());
+        return cell;
+    }
+
     /// <summary>Two lines: the main text, and smaller secondary text under it.</summary>
     public static StackPanel TwoLines(string first, string second)
     {
@@ -128,13 +146,22 @@ internal static class TableRows
 /// <summary>
 /// Column widths the user can drag, as in File Explorer, remembered for each
 /// table in Settings. The widest flexible column keeps taking up the space
-/// that's left, so the table still fits the window. Windows only.
+/// that's left. When the window is too narrow for the columns, the table keeps
+/// its minimum width and scrolls sideways (#40). Windows only.
 /// </summary>
 internal sealed class ColumnLayout(AppServices services, string table, ListView list)
 {
     private const double MinWidth = 36;
     private const double MinFiller = 80;
+    private const double MaxWidth = 1200;
 
+    /// <summary>The narrowest a flexible column gets before the table scrolls sideways (#40).</summary>
+    private const double MinFlexible = 110;
+    /// <summary>The header's padding and the list rows' own margins, around the columns.</summary>
+    private const double Chrome = 48;
+
+    private ScrollViewer? _scroller;
+    private Grid? _table;
     private string[] _keys = [];
     private string[] _defaults = [];
     private int _filler = -1;
@@ -148,7 +175,55 @@ internal sealed class ColumnLayout(AppServices services, string table, ListView 
         _defaults = defaults;
         var widest = defaults.Select(TableRows.Share).DefaultIfEmpty(0).Max();
         _filler = widest > 0 ? Array.FindIndex(defaults, d => TableRows.Share(d) == widest) : -1;
+        Fit();
         return Current;
+    }
+
+    /// <summary>
+    /// The narrowest the table can be: fixed and dragged columns at their width,
+    /// and each flexible one at a readable minimum. A narrower window scrolls the
+    /// table sideways rather than squeezing it (#40).
+    /// </summary>
+    public double MinimumWidth
+    {
+        get
+        {
+            var widths = Current;
+            var columns = widths.Sum(w => TableRows.Share(w) > 0 ? MinFlexible : w == "Auto" ? MinFlexible : double.Parse(w, System.Globalization.CultureInfo.InvariantCulture));
+            return columns + 12 * Math.Max(0, widths.Length - 1) + Chrome;
+        }
+    }
+
+    /// <summary>
+    /// The header above the list, in a scroller that moves them sideways together
+    /// when the window is narrower than <see cref="MinimumWidth"/>. While the table
+    /// fits, it fills the width, as before. Only the list scrolls up and down.
+    /// </summary>
+    public ScrollViewer Scroller(FrameworkElement header, double rowSpacing)
+    {
+        _table = new Grid { RowSpacing = rowSpacing };
+        _table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _table.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _table.Children.Add(header);
+        Grid.SetRow(list, 1);
+        _table.Children.Add(list);
+        _scroller = new ScrollViewer
+        {
+            Content = _table,
+            HorizontalScrollMode = ScrollMode.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            ZoomMode = ZoomMode.Disabled,
+        };
+        _scroller.SizeChanged += (_, _) => Fit();
+        return _scroller;
+    }
+
+    /// <summary>The table's width: the window's, or its minimum when that's wider.</summary>
+    private void Fit()
+    {
+        if (_scroller is null || _table is null || _keys.Length == 0) return;
+        var width = Math.Round(Math.Max(_scroller.ActualWidth, MinimumWidth));
+        if (_table.Width != width) _table.Width = width;
     }
 
     /// <summary>The widths to use now: a dragged width in pixels, else the usual one. The filling column is never fixed.</summary>
@@ -206,7 +281,8 @@ internal sealed class ColumnLayout(AppServices services, string table, ListView 
     {
         if (_header is null || _filler < 0) return;
         var defs = _header.ColumnDefinitions;
-        var room = Math.Max(0, defs[_filler].ActualWidth - MinFiller);
+        // The table scrolls sideways once it's wider than the window, so a column can grow past it.
+        var room = _scroller is not null ? MaxWidth : Math.Max(0, defs[_filler].ActualWidth - MinFiller);
         _drag = (column, defs[column].ActualWidth, room, pointer, false);
     }
 
@@ -246,6 +322,7 @@ internal sealed class ColumnLayout(AppServices services, string table, ListView 
             if (grid.ColumnDefinitions.Count != widths.Length) return;
             for (var i = 0; i < widths.Length; i++) grid.ColumnDefinitions[i].Width = TableRows.Length(widths[i]);
         }
+        Fit();
         if (_header is not null) Set(_header);
         if (list.ItemsPanelRoot is { } panel)
             foreach (var row in panel.Children.OfType<ListViewItem>())

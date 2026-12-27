@@ -15,9 +15,9 @@ namespace BenchBook.App.Views;
 internal sealed partial class PaintsPage : Page
 {
     private static readonly (string Title, string? SortKey)[] HeaderColumns =
-        [("", null), ("Brand", "brand"), ("Range", "range"), ("Code", "code"), ("Name", "name"), ("Standard", "standard"), ("Match", "match"), ("Type", "type"), ("Owned", null), ("Projects", null)];
+        [("", null), ("Brand", "brand"), ("Range", "range"), ("Code", "code"), ("Name", "name"), ("Standard", "standard"), ("Match", "match"), ("Type", "type"), ("Owned", null), ("Projects", null), ("Notes", "notes")];
     private static readonly string[] Titles = HeaderColumns.Select(c => c.Title).ToArray();
-    private static readonly string[] Widths = ["24", "1*", "1*", "90", "1.5*", "1*", "0.8*", "1*", "60", "1*"];
+    private static readonly string[] Widths = ["24", "1*", "1*", "90", "1.5*", "1*", "0.8*", "1*", "60", "1*", "1*"];
 
     private readonly AppServices _services;
     private readonly TextBlock _count = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
@@ -108,10 +108,11 @@ internal sealed partial class PaintsPage : Page
         root.Children.Add(title);
         Grid.SetRow(filters, 1);
         root.Children.Add(filters);
-        Grid.SetRow(_header, 2);
-        root.Children.Add(_header);
-        Grid.SetRow(_list, 3);
-        root.Children.Add(_list);
+        // The header and list scroll sideways together when the window is too narrow (#40).
+        var table = _layout.Scroller(_header, 10);
+        Grid.SetRow(table, 2);
+        Grid.SetRowSpan(table, 2);
+        root.Children.Add(table);
         Grid.SetRow(_empty, 3);
         root.Children.Add(_empty);
         // Start with a Paint List, above the table, once.
@@ -204,6 +205,15 @@ internal sealed partial class PaintsPage : Page
 
     private IEnumerable<Paint> Sort(IEnumerable<Paint> paints)
     {
+        if (_sortKey == "notes")
+        {
+            // Paints with notes first, whichever way; ties fall back to brand, then code.
+            var withNotes = paints.OrderBy(p => string.IsNullOrWhiteSpace(p.Notes));
+            var byNotes = _ascending
+                ? withNotes.ThenBy(p => TableRows.FirstLine(p.Notes), NaturalComparer.Instance)
+                : withNotes.ThenByDescending(p => TableRows.FirstLine(p.Notes), NaturalComparer.Instance);
+            return byNotes.ThenBy(p => p.Brand, NaturalComparer.Instance).ThenBy(p => p.Code, NaturalComparer.Instance);
+        }
         if (_sortKey is "match" or "type")
         {
             Func<Paint, int> rank = _sortKey == "match" ? MatchSortKey : TypeSortKey;
@@ -345,6 +355,7 @@ internal sealed partial class PaintsPage : Page
         TableRows.Cell(grid, ownedCell, 8);
         var projects = _uses.GetValueOrDefault(paint.Id) ?? [];
         TableRows.Cell(grid, TableRows.Text(string.Join(", ", projects), secondary: true), 9);
+        if (TableRows.NotesCell(paint.Notes) is { } notes) TableRows.Cell(grid, notes, 10);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{PaintText.DisplayName(paint)}, {_catalogue.SecondaryLine(paint)}");
     }
 

@@ -23,6 +23,7 @@ internal sealed partial class AftermarketPage : Page
         new("picture", "Picture", "48", Sorts: false),
         new("brand", "Brand", "1*", Hideable: false),
         new("name", "Name", "1.6*", Hideable: false),
+        new("notes", "Notes", "1*"),
         new("scale", "Scale", "60"),
         new("number", "Number", "80"),
         new("type", "Type", "110"),
@@ -106,10 +107,11 @@ internal sealed partial class AftermarketPage : Page
         root.Children.Add(title);
         Grid.SetRow(filters, 1);
         root.Children.Add(filters);
-        Grid.SetRow(_header, 2);
-        root.Children.Add(_header);
-        Grid.SetRow(_list, 3);
-        root.Children.Add(_list);
+        // The header and list scroll sideways together when the window is too narrow (#40).
+        var table = _layout.Scroller(_header, 10);
+        Grid.SetRow(table, 2);
+        Grid.SetRowSpan(table, 2);
+        root.Children.Add(table);
         Grid.SetRow(_empty, 3);
         root.Children.Add(_empty);
         Content = root;
@@ -219,6 +221,7 @@ internal sealed partial class AftermarketPage : Page
             "type" => Text(i => AftermarketKinds.TypeName(i.Type)),
             "material" => Optional(i => AftermarketKinds.MaterialName(i.Material)),
             "fits" => Optional(i => i.Fits),
+            "notes" => Optional(i => TableRows.FirstLine(i.Notes)),
             "status" => By(AftermarketKinds.StatusSortKey),
             "rating" => start.OrderBy(i => AftermarketKinds.Stars(i) is null).ThenBy(i => _ascending ? AftermarketKinds.Stars(i) ?? 0 : -(AftermarketKinds.Stars(i) ?? 0)),
             "project" => Optional(ProjectName),
@@ -326,6 +329,7 @@ internal sealed partial class AftermarketPage : Page
                 var name = TableRows.Text(item.ProductName);
                 if (item.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
                 return name;
+            case "notes": return TableRows.NotesCell(item.Notes);
             case "scale": return TableRows.Text(item.Scale ?? "", secondary: true);
             case "number": return TableRows.Text(item.ProductNumber ?? "", secondary: true);
             case "type": return TableRows.Text(AftermarketKinds.TypeName(item.Type), secondary: true);
