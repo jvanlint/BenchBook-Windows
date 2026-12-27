@@ -149,34 +149,9 @@ internal sealed class PictureWell : StackPanel
     {
         try
         {
-            if (data.Contains(StandardDataFormats.StorageItems))
+            if (data.Contains(StandardDataFormats.StorageItems) || data.Contains(StandardDataFormats.Bitmap))
             {
-                var items = await data.GetStorageItemsAsync();
-                if (items.FirstOrDefault() is Windows.Storage.StorageFile file)
-                {
-                    var path = file.Path;
-                    if (string.IsNullOrEmpty(path))
-                    {
-                        Directory.CreateDirectory(_temporary);
-                        path = (await file.CopyAsync(await Windows.Storage.StorageFolder.GetFolderFromPathAsync(_temporary), file.Name, Windows.Storage.NameCollisionOption.GenerateUniqueName)).Path;
-                    }
-                    UseImage(path, file.Name);
-                }
-            }
-            else if (data.Contains(StandardDataFormats.Bitmap))
-            {
-                Directory.CreateDirectory(_temporary);
-                var path = Path.Combine(_temporary, "Dropped Image.png");
-                using (var input = await (await data.GetBitmapAsync()).OpenReadAsync())
-                {
-                    var decoder = await Windows.Graphics.Imaging.BitmapDecoder.CreateAsync(input);
-                    using var bitmap = await decoder.GetSoftwareBitmapAsync(Windows.Graphics.Imaging.BitmapPixelFormat.Bgra8, Windows.Graphics.Imaging.BitmapAlphaMode.Premultiplied);
-                    using var output = File.Create(path).AsRandomAccessStream();
-                    var encoder = await Windows.Graphics.Imaging.BitmapEncoder.CreateAsync(Windows.Graphics.Imaging.BitmapEncoder.PngEncoderId, output);
-                    encoder.SetSoftwareBitmap(bitmap);
-                    await encoder.FlushAsync();
-                }
-                UseImage(path, "Dropped Image.png");
+                if (await CaptureReader.ReadImage(data, _temporary) is { } image) UseImage(image.Path, image.Name);
             }
             else if (data.Contains(StandardDataFormats.WebLink))
             {
@@ -187,9 +162,10 @@ internal sealed class PictureWell : StackPanel
                 LinkDropped?.Invoke(await data.GetUriAsync());
             }
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        // Anything else would close BenchBook without a word, as this runs from the drop.
+        catch (Exception error) when (CaptureReader.CouldntRead(error))
         {
-            Problem?.Invoke($"The image couldn't be read ({error.Message}).");
+            Problem?.Invoke($"The image couldn't be read ({error.Message}). Try saving it to your PC, then use Choose Image….");
         }
     }
 

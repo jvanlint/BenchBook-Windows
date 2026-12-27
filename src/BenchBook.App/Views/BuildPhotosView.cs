@@ -428,7 +428,7 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
             if (files.Count == 0 && skipped.Count == 0) return;
             await AddAsync(files, skipped);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (CaptureReader.CouldntRead(error))
         {
             await ReferenceActions.Message(XamlRoot, "A Photo Couldn't Be Added", $"BenchBook couldn't read what was dropped or pasted ({error.Message}).");
         }

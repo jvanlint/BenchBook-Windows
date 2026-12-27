@@ -127,7 +127,7 @@ internal sealed class ShareWindow : Window
             _staging = _inbox.MakeStagingFolder();
             (_items, skipped) = await CaptureReader.ReadForShare(_operation.Data, _staging);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        catch (Exception error) when (CaptureReader.CouldntRead(error))
         {
             Message("Couldn't Send to BenchBook", $"What's being shared couldn't be read ({error.Message}).");
             return;
