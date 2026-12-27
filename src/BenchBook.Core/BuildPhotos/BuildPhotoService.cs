@@ -19,7 +19,7 @@ public abstract record BuildPhotoOutcome
 public sealed class BuildPhotoException(string message) : Exception(message)
 {
     public static BuildPhotoException NotAPhoto(string name) =>
-        new($"“{name}” isn't a photo. Build photos can be JPEG, PNG, WebP or HEIC images.");
+        new($"“{name}” isn't a photo. Build photos can be JPEG, PNG, WebP, HEIC or AVIF images.");
 
     public static BuildPhotoException ExportFailed(string name) => new($"“{name}” couldn't be exported.");
 
@@ -202,7 +202,7 @@ public static class BuildPhotoService
         try
         {
             using var stream = File.OpenRead(path);
-            var header = new byte[32];
+            var header = new byte[ImageHeaders.HeaderLength];
             return ImageHeaders.Recognise(header.AsSpan(0, stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false))) is not null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)

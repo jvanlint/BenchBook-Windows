@@ -12,7 +12,7 @@ public sealed record InspectedFile(
 public sealed class CaptureException(string message) : Exception(message)
 {
     public static CaptureException Unsupported(string name) =>
-        new($"“{name}” isn't a supported file. BenchBook accepts JPEG, PNG, WebP and HEIC images, PDFs and Markdown files.");
+        new($"“{name}” isn't a supported file. BenchBook accepts JPEG, PNG, WebP, HEIC and AVIF images, PDFs and Markdown files.");
 
     public static CaptureException Unreadable(string name) =>
         new($"“{name}” couldn't be read. It may be damaged or empty.");

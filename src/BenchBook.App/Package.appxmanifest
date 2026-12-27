@@ -8,7 +8,7 @@
   IgnorableNamespaces="uap rescap desktop6 virtualization">
 
   <!-- The Publisher must match the signing certificate's subject. The user sets it when signing is set up. -->
-  <Identity Name="BenchBook" Publisher="CN=BenchBook" Version="0.1.4.0" />
+  <Identity Name="BenchBook" Publisher="CN=BenchBook" Version="0.1.5.0" />
 
   <Properties>
     <DisplayName>BenchBook</DisplayName>
@@ -57,6 +57,7 @@
               <uap:FileType>.webp</uap:FileType>
               <uap:FileType>.heic</uap:FileType>
               <uap:FileType>.heif</uap:FileType>
+              <uap:FileType>.avif</uap:FileType>
               <uap:FileType>.pdf</uap:FileType>
               <uap:FileType>.md</uap:FileType>
               <uap:FileType>.markdown</uap:FileType>

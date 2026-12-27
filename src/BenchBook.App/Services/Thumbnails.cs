@@ -19,7 +19,7 @@ public sealed class Thumbnails(LibraryLocation location)
 
     private readonly ConcurrentDictionary<string, Task<string?>> _making = new(Ids.Comparer);
 
-    /// <summary>The thumbnail's path, making it first if needed. Null if it can't be made, e.g. HEIC without the extension.</summary>
+    /// <summary>The thumbnail's path, making it first if needed. Null if it can't be made, e.g. HEIC or AVIF without its extension.</summary>
     public Task<string?> PathFor(Asset asset)
     {
         var path = location.ThumbnailPath(asset.Id);
@@ -87,7 +87,7 @@ public sealed class Thumbnails(LibraryLocation location)
         }
         catch (Exception)
         {
-            // No codec (HEIC without the extensions), a damaged file, or a password-protected PDF.
+            // No codec (HEIC or AVIF without the extensions), a damaged file, or a password-protected PDF.
             return null;
         }
     }

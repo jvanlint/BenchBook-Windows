@@ -140,7 +140,7 @@ internal sealed class PictureWell : StackPanel
     {
         // The picker is a window of its own, so it can open over a dialog.
         var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(App.MainWindow!.AppWindow.Id);
-        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif" }) picker.FileTypeFilter.Add(type);
+        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif" }) picker.FileTypeFilter.Add(type);
         var file = await picker.PickSingleFileAsync();
         if (file is not null) UseImage(file.Path, Path.GetFileName(file.Path));
     }

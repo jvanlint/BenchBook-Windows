@@ -307,6 +307,15 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have 
   (`StashRowKind`), from either screen. Deleting a project keeps its kits
   and parts. The Shopping List has an Aftermarket section after Kits.
   Hidden catalogue columns are `Settings.HiddenPartColumns`.
+- **Done:** AVIF images (#41, Mac `e5925c5`, 2.0.1; `Core\Capture\ImageHeaders.cs`).
+  Recognised by the `ftyp` brand (`avif`/`avis`, or `mif1`/`msf1` listing
+  one among the compatible brands, read from the first
+  `ImageHeaders.HeaderLength` bytes), stored as `image/avif`, `.avif`, sized
+  from `ispe` like HEIC. No schema change. Pickers, the share target
+  (package version 0.1.5.0) and the extension's `capture.js` include it; the
+  extension change only adds `.avif` to a nameless upload, so the published
+  extensions needn't be re-uploaded for it. Without the AV1 Video Extension,
+  tiles and the viewer say so (`ImageViewerWindow.CodecNote`).
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

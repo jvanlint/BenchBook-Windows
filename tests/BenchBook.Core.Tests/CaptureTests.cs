@@ -54,7 +54,12 @@ internal static class Images
     }
 
     /// <summary>ftyp, then meta › iprp › ipco with a thumbnail ispe and the full-size one.</summary>
-    public static byte[] Heic(uint width, uint height)
+    public static byte[] Heic(uint width, uint height) => Heif("heic", "mif1heic"u8.ToArray(), width, height);
+
+    /// <summary>An AVIF: the same container as HEIC, with the avif brand (#41).</summary>
+    public static byte[] Avif(uint width, uint height) => Heif("avif", "mif1miaf"u8.ToArray(), width, height);
+
+    private static byte[] Heif(string brand, byte[] compatible, uint width, uint height)
     {
         static byte[] Box(string type, params byte[][] body)
         {
@@ -72,7 +77,7 @@ internal static class Images
             BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(8), h);
             return Box("ispe", data);
         }
-        var ftyp = Box("ftyp", "heic"u8.ToArray(), new byte[4], "mif1heic"u8.ToArray());
+        var ftyp = Box("ftyp", Encoding.ASCII.GetBytes(brand), new byte[4], compatible);
         var meta = Box("meta", new byte[4], Box("hdlr", new byte[20]), Box("iprp", Box("ipco", Ispe(320, 240), Ispe(width, height))));
         return ftyp.Concat(meta).ToArray();
     }
@@ -90,6 +95,7 @@ public class FileCheckTests
             ("b.jpg", Images.Jpeg(4032, 3024), "image/jpeg", "jpg", 4032, 3024),
             ("c.webp", Images.WebPLossless(640, 480), "image/webp", "webp", 640, 480),
             ("d.heic", Images.Heic(4032, 3024), "image/heic", "heic", 4032, 3024),
+            ("e.png", Images.Avif(1200, 900), "image/avif", "avif", 1200, 900),
             ("misnamed.txt", Images.Png(10, 20), "image/png", "png", 10, 20),
         ];
         foreach (var (name, bytes, mime, ext, w, h) in cases)
@@ -103,6 +109,24 @@ public class FileCheckTests
             Assert.Equal(Sample.Hash(bytes), file.Sha256);
             Assert.Equal(bytes.Length, file.ByteCount);
         }
+    }
+
+    /// <summary>The Mac's cases (CaptureParsingTests.tellsAVIFFromHEICByBrand, #41).</summary>
+    [Theory]
+    [InlineData("avif", "mif1 miaf", ImageFormat.Avif)]
+    [InlineData("avis", "msf1", ImageFormat.Avif)]
+    [InlineData("mif1", "miaf avif", ImageFormat.Avif)]
+    [InlineData("mif1", "heic miaf", ImageFormat.Heic)]
+    [InlineData("heic", "mif1 heic", ImageFormat.Heic)]
+    [InlineData("isom", "avif", null)]
+    public void AvifIsToldFromHeicByBrand(string major, string compatible, ImageFormat? expected)
+    {
+        var brands = new[] { major, "\0\0\0\0" }.Concat(compatible.Split(' ')).ToArray();
+        var header = new byte[] { 0, 0, 0, (byte)(8 + 4 * brands.Length) }
+            .Concat(Encoding.ASCII.GetBytes("ftyp"))
+            .Concat(brands.SelectMany(b => Encoding.ASCII.GetBytes(b)))
+            .Concat(Encoding.ASCII.GetBytes("meta")).ToArray();
+        Assert.Equal(expected, ImageHeaders.Recognise(header));
     }
 
     [Fact]
@@ -130,7 +154,7 @@ public class FileCheckTests
 
         var text = Write(library, "notes.txt", "plain text"u8.ToArray());
         Assert.Equal(
-            "“notes.txt” isn't a supported file. BenchBook accepts JPEG, PNG, WebP and HEIC images, PDFs and Markdown files.",
+            "“notes.txt” isn't a supported file. BenchBook accepts JPEG, PNG, WebP, HEIC and AVIF images, PDFs and Markdown files.",
             Assert.Throws<CaptureException>(() => FileInspector.Inspect(text, "notes.txt", _ => true)).Message);
     }
 

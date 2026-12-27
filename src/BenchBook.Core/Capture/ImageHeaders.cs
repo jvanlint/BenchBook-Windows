@@ -3,24 +3,47 @@ using System.Text;
 
 namespace BenchBook.Core.Capture;
 
-public enum ImageFormat { Jpeg, Png, WebP, Heic }
+public enum ImageFormat { Jpeg, Png, WebP, Heic, Avif }
 
 /// <summary>
 /// Recognises images by their signature and reads their pixel size from the
-/// file's own headers, without decoding. Windows can't decode HEIC without an
-/// extension, but a HEIC file must still be accepted, so nothing here needs a codec.
+/// file's own headers, without decoding. Windows can't decode HEIC or AVIF without
+/// an extension, but they must still be accepted, so nothing here needs a codec.
 /// </summary>
 public static class ImageHeaders
 {
     private static readonly HashSet<string> HeicBrands = ["heic", "heix", "heim", "heis", "mif1", "msf1"];
+    private static readonly HashSet<string> AvifBrands = ["avif", "avis"];
+
+    /// <summary>Enough of a file's start to recognise it: AVIF's compatible brands can run on past the first 16 bytes.</summary>
+    public const int HeaderLength = 256;
 
     public static ImageFormat? Recognise(ReadOnlySpan<byte> header)
     {
         if (header.StartsWith((ReadOnlySpan<byte>)[0xFF, 0xD8, 0xFF])) return ImageFormat.Jpeg;
         if (header.StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) return ImageFormat.Png;
         if (header.Length >= 12 && Ascii(header[..4]) == "RIFF" && Ascii(header[8..12]) == "WEBP") return ImageFormat.WebP;
-        if (header.Length >= 12 && Ascii(header[4..8]) == "ftyp" && HeicBrands.Contains(Ascii(header[8..12]))) return ImageFormat.Heic;
+        if (header.Length >= 12 && Ascii(header[4..8]) == "ftyp") return HeifFormat(header);
         return null;
+    }
+
+    /// <summary>
+    /// HEIC and AVIF share the HEIF container (behaviour.md, "Files references
+    /// accept"). The major brand names the format, except the generic mif1 and
+    /// msf1, where the compatible brands that follow say whether it's AVIF.
+    /// </summary>
+    private static ImageFormat? HeifFormat(ReadOnlySpan<byte> header)
+    {
+        var brand = Ascii(header[8..12]);
+        if (AvifBrands.Contains(brand)) return ImageFormat.Avif;
+        if (!HeicBrands.Contains(brand)) return null;
+        if (brand is "mif1" or "msf1")
+        {
+            var end = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(header), (uint)header.Length);
+            for (var i = 16; i + 4 <= end; i += 4)
+                if (AvifBrands.Contains(Ascii(header[i..(i + 4)]))) return ImageFormat.Avif;
+        }
+        return ImageFormat.Heic;
     }
 
     public static (string MimeType, string Extension) Describe(ImageFormat format) => format switch
@@ -28,6 +51,7 @@ public static class ImageHeaders
         ImageFormat.Jpeg => ("image/jpeg", "jpg"),
         ImageFormat.Png => ("image/png", "png"),
         ImageFormat.WebP => ("image/webp", "webp"),
+        ImageFormat.Avif => ("image/avif", "avif"),
         _ => ("image/heic", "heic"),
     };
 
@@ -41,6 +65,7 @@ public static class ImageHeaders
                 ImageFormat.Png => PngSize(stream),
                 ImageFormat.Jpeg => JpegSize(stream),
                 ImageFormat.WebP => WebPSize(stream),
+                // AVIF keeps its size in the same boxes as HEIC.
                 _ => HeicSize(stream),
             };
         }

@@ -290,7 +290,7 @@ internal sealed partial class CompareWindow : Window
             row.Children.Add(text);
             _infoList.Children.Add(row);
         }
-        if (asset is not null) Row("Format", asset.MimeType switch { "image/jpeg" => "JPEG", "image/png" => "PNG", "image/webp" => "WebP", "image/heic" => "HEIC", _ => asset.MimeType });
+        if (asset is not null) Row("Format", asset.MimeType switch { "image/jpeg" => "JPEG", "image/png" => "PNG", "image/webp" => "WebP", "image/heic" => "HEIC", "image/avif" => "AVIF", _ => asset.MimeType });
         if (width > 0)
         {
             Row("Dimensions", $"{width:N0} × {height:N0} pixels");

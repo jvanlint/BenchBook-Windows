@@ -261,7 +261,7 @@ public class BuildPhotoServiceTests
         Assert.Equal(BuildPhotoStage.Wip, added.Stage);
         var local = new DateTime(2026, 11, 19, 14, 5, 0);
         Assert.Equal(new DateTimeOffset(local, TimeZoneInfo.Local.GetUtcOffset(local)), added.TakenAt);
-        Assert.Equal("“notes.md” isn't a photo. Build photos can be JPEG, PNG, WebP or HEIC images.", Assert.IsType<BuildPhotoOutcome.Failed>(outcomes[2]).Message);
+        Assert.Equal("“notes.md” isn't a photo. Build photos can be JPEG, PNG, WebP, HEIC or AVIF images.", Assert.IsType<BuildPhotoOutcome.Failed>(outcomes[2]).Message);
 
         var again = BuildPhotoService.Add(access, library.Location, [(photo, "cockpit.jpg")], project.Id);
         Assert.IsType<BuildPhotoOutcome.Duplicate>(Assert.Single(again));

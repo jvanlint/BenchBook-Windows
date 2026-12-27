@@ -21,7 +21,7 @@ public static partial class BackupWriter
     /// <summary>Formats whose bytes are already compressed, so they're stored as they are.</summary>
     private static readonly HashSet<string> CompressedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".jpg", ".jpeg", ".png", ".webp", ".heic",
+        ".jpg", ".jpeg", ".png", ".webp", ".heic", ".avif",
     };
 
     /// <summary>e.g. "BenchBook Backup 2026-11-13.benchbookbackup".</summary>

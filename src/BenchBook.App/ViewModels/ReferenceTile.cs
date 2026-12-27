@@ -90,8 +90,7 @@ public sealed partial class ReferenceTile : ObservableObject
         if (Entry.Asset is { } asset)
         {
             path = await services.Thumbnails.PathFor(asset);
-            if (path is null && asset.MimeType == "image/heic")
-                PictureNote = "HEIC preview needs the HEIF Image Extensions from the Microsoft Store";
+            if (path is null && Viewers.ImageViewerWindow.CodecNote(asset.MimeType) is { } note) PictureNote = note;
         }
         else if (Reference.Kind is ReferenceKind.VideoLink or ReferenceKind.Webpage)
         {

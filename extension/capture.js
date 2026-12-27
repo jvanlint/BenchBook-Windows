@@ -14,6 +14,7 @@
     "image/webp": "webp",
     "image/heic": "heic",
     "image/heif": "heic",
+    "image/avif": "avif",
     "image/gif": "gif",
     "image/svg+xml": "svg",
     "application/pdf": "pdf",

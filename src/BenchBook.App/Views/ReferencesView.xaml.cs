@@ -373,7 +373,7 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
     public async Task AddFilesAsync()
     {
         var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(App.MainWindow!.AppWindow.Id);
-        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".pdf", ".md", ".markdown", ".mdown", ".mkd" })
+        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".pdf", ".md", ".markdown", ".mdown", ".mkd" })
             picker.FileTypeFilter.Add(type);
         var files = await picker.PickMultipleFilesAsync();
         if (files is null || files.Count == 0) return;

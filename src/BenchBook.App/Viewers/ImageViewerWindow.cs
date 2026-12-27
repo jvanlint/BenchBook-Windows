@@ -22,6 +22,17 @@ namespace BenchBook.App.Viewers;
 /// </summary>
 internal sealed partial class ImageViewerWindow : Window
 {
+    /// <summary>
+    /// What Windows needs to show an image it can't decode on its own, or null
+    /// for other images (windows-app.md, "HEIC" and "AVIF").
+    /// </summary>
+    public static string? CodecNote(string mimeType) => mimeType switch
+    {
+        "image/heic" => "HEIC preview needs the HEIF Image Extensions from the Microsoft Store",
+        "image/avif" => "AVIF preview needs the AV1 Video Extension from the Microsoft Store",
+        _ => null,
+    };
+
     private static readonly Dictionary<string, ImageViewerWindow> Open = new(Ids.Comparer);
 
     /// <summary>Shows the image, in the window already showing it if there is one, optionally zoomed to one of its notes.</summary>
@@ -328,10 +339,10 @@ internal sealed partial class ImageViewerWindow : Window
             }
             catch (Exception)
             {
-                var heic = asset.MimeType == "image/heic";
                 ShowProblem("Can't Show Image",
-                    heic ? "HEIC preview needs the HEIF Image Extensions from the Microsoft Store. The image is kept as it is; you can open it in its default app."
-                         : "This image couldn't be shown. It may be damaged.", withOpen: true);
+                    CodecNote(asset.MimeType) is { } note
+                        ? $"{note}. The image is kept as it is; you can open it in its default app."
+                        : "This image couldn't be shown. It may be damaged.", withOpen: true);
             }
         }
 
@@ -755,7 +766,7 @@ internal sealed partial class ImageViewerWindow : Window
         var image = new List<(string, string)>();
         if (asset is not null)
         {
-            image.Add(("Format", asset.MimeType switch { "image/jpeg" => "JPEG", "image/png" => "PNG", "image/webp" => "WebP", "image/heic" => "HEIC", _ => asset.MimeType }));
+            image.Add(("Format", asset.MimeType switch { "image/jpeg" => "JPEG", "image/png" => "PNG", "image/webp" => "WebP", "image/heic" => "HEIC", "image/avif" => "AVIF", _ => asset.MimeType }));
             if (_loaded)
             {
                 image.Add(("Dimensions", $"{_imageWidth:N0} × {_imageHeight:N0} pixels"));

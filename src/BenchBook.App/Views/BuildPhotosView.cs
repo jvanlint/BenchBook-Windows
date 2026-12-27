@@ -350,7 +350,7 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         {
             SuggestedStartLocation = Microsoft.Windows.Storage.Pickers.PickerLocationId.PicturesLibrary,
         };
-        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif" }) picker.FileTypeFilter.Add(type);
+        foreach (var type in new[] { ".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif" }) picker.FileTypeFilter.Add(type);
         var files = await picker.PickMultipleFilesAsync();
         if (files is null || files.Count == 0) return;
         await AddAsync(files.Select(f => (f.Path, (string?)null)).ToList(), []);
