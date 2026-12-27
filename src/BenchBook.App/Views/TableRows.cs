@@ -70,13 +70,14 @@ internal static class TableRows
         return block;
     }
 
-    /// <summary>The first line of some notes, for a Notes column, or "" for none (#40).</summary>
+    /// <summary>
+    /// The first non-empty line of some notes, with "…" when more lines follow,
+    /// or "" for none (#40; the Mac's NotesCell.summary).
+    /// </summary>
     public static string FirstLine(string? notes)
     {
-        if (string.IsNullOrWhiteSpace(notes)) return "";
-        var line = notes.Trim().Split('\n')[0].Trim();
-        // More to come is shown with "…", even when the first line itself fits.
-        return notes.Trim().Contains('\n') ? line + " …" : line;
+        var lines = (notes ?? "").Split('\n', '\r').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        return lines.Count == 0 ? "" : lines.Count > 1 ? lines[0] + "…" : lines[0];
     }
 
     /// <summary>A Notes cell: the first line, cut off with "…", and the whole note as its tooltip (#40).</summary>

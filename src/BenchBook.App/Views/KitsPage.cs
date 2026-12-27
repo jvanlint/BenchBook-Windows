@@ -23,7 +23,6 @@ internal sealed partial class KitsPage : Page
         new("picture", "Picture", "48", Sorts: false),
         new("brand", "Brand", "1*", Hideable: false),
         new("name", "Name", "1.6*", Hideable: false),
-        new("notes", "Notes", "1*"),
         new("scale", "Scale", "60"),
         new("number", "Number", "80"),
         new("status", "Status", "120"),
@@ -32,6 +31,7 @@ internal sealed partial class KitsPage : Page
         new("pricePaid", "Price Paid", "84"),
         new("forSale", "For Sale", "60"),
         new("salePrice", "Sale Price", "84"),
+        new("notes", "Notes", "1*", Sorts: false),
         new("link", "Link", "44", Sorts: false),
     ];
 
@@ -204,7 +204,6 @@ internal sealed partial class KitsPage : Page
             "name" => Text(k => k.Name),
             "scale" => start.OrderBy(k => k.Scale is null).ThenBy(k => k.Scale ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
             "number" => start.OrderBy(k => k.Number is null).ThenBy(k => k.Number ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
-            "notes" => start.OrderBy(k => string.IsNullOrWhiteSpace(k.Notes)).ThenBy(k => TableRows.FirstLine(k.Notes), _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),
             "status" => By(KitText.StatusSortKey),
             "rating" => start.OrderBy(k => KitText.Stars(k) is null).ThenBy(k => _ascending ? KitText.RatingSortKey(k) : -KitText.RatingSortKey(k)),
             "project" => start.OrderBy(k => ProjectName(k) is null).ThenBy(k => ProjectName(k) ?? "", _ascending ? NaturalComparer.Instance : Comparer<string>.Create((a, b) => NaturalComparer.Instance.Compare(b, a))),

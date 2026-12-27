@@ -23,7 +23,6 @@ internal sealed partial class AftermarketPage : Page
         new("picture", "Picture", "48", Sorts: false),
         new("brand", "Brand", "1*", Hideable: false),
         new("name", "Name", "1.6*", Hideable: false),
-        new("notes", "Notes", "1*"),
         new("scale", "Scale", "60"),
         new("number", "Number", "80"),
         new("type", "Type", "110"),
@@ -35,6 +34,7 @@ internal sealed partial class AftermarketPage : Page
         new("pricePaid", "Price Paid", "84"),
         new("forSale", "For Sale", "60"),
         new("salePrice", "Sale Price", "84"),
+        new("notes", "Notes", "1*", Sorts: false),
         new("link", "Link", "44", Sorts: false),
     ];
 
@@ -221,7 +221,6 @@ internal sealed partial class AftermarketPage : Page
             "type" => Text(i => AftermarketKinds.TypeName(i.Type)),
             "material" => Optional(i => AftermarketKinds.MaterialName(i.Material)),
             "fits" => Optional(i => i.Fits),
-            "notes" => Optional(i => TableRows.FirstLine(i.Notes)),
             "status" => By(AftermarketKinds.StatusSortKey),
             "rating" => start.OrderBy(i => AftermarketKinds.Stars(i) is null).ThenBy(i => _ascending ? AftermarketKinds.Stars(i) ?? 0 : -(AftermarketKinds.Stars(i) ?? 0)),
             "project" => Optional(ProjectName),

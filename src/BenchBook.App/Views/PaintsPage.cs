@@ -14,10 +14,27 @@ namespace BenchBook.App.Views;
 /// <summary>The paint catalogue (screens.md, "Paints catalogue").</summary>
 internal sealed partial class PaintsPage : Page
 {
-    private static readonly (string Title, string? SortKey)[] HeaderColumns =
-        [("", null), ("Brand", "brand"), ("Range", "range"), ("Code", "code"), ("Name", "name"), ("Standard", "standard"), ("Match", "match"), ("Type", "type"), ("Owned", null), ("Projects", null), ("Notes", "notes")];
-    private static readonly string[] Titles = HeaderColumns.Select(c => c.Title).ToArray();
-    private static readonly string[] Widths = ["24", "1*", "1*", "90", "1.5*", "1*", "0.8*", "1*", "60", "1*", "1*"];
+    /// <summary>A column: its key, heading, sort key, width, and whether it can be hidden.</summary>
+    private sealed record Column(string Key, string Title, string? SortKey, string Width, bool Hideable = true)
+    {
+        /// <summary>The name in the heading's right-click menu: the swatch column has no heading.</summary>
+        public string MenuName => Title.Length == 0 ? "Swatch" : Title;
+    }
+
+    private static readonly Column[] Columns =
+    [
+        new("swatch", "", null, "24"),
+        new("brand", "Brand", "brand", "1*", Hideable: false),
+        new("range", "Range", "range", "1*"),
+        new("code", "Code", "code", "90"),
+        new("name", "Name", "name", "1.5*", Hideable: false),
+        new("standard", "Standard", "standard", "1*"),
+        new("match", "Match", "match", "0.8*"),
+        new("type", "Type", "type", "1*"),
+        new("owned", "Owned", null, "60"),
+        new("projects", "Projects", null, "1*"),
+        new("notes", "Notes", null, "1*"),
+    ];
 
     private readonly AppServices _services;
     private readonly TextBlock _count = new() { Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"], VerticalAlignment = VerticalAlignment.Center };
@@ -180,13 +197,16 @@ internal sealed partial class PaintsPage : Page
             ? $"{sorted.Count:N0} of {_paints.Count:N0} paints · {owned:N0} owned"
             : $"{_paints.Count:N0} {(_paints.Count == 1 ? "paint" : "paints")} · {owned:N0} owned";
 
-        _header.Content = TableRows.Header(_layout.Widths(Titles, Widths), HeaderColumns,
+        var columns = Visible;
+        var header = TableRows.Header(LayoutWidths(columns), columns.Select(c => (c.Title, c.SortKey)).ToArray(),
             _sortKey, _ascending, key =>
             {
                 _ascending = _sortKey != key || !_ascending;
                 _sortKey = key;
                 Apply();
             }, _layout);
+        header.ContextRequested += Header_ContextRequested;
+        _header.Content = header;
 
         ShowEmpty(sorted.Count == 0, filtered);
         if (select is not null && sorted.FirstOrDefault(p => Ids.Comparer.Equals(p.Id, select)) is { } chosen)
@@ -205,15 +225,6 @@ internal sealed partial class PaintsPage : Page
 
     private IEnumerable<Paint> Sort(IEnumerable<Paint> paints)
     {
-        if (_sortKey == "notes")
-        {
-            // Paints with notes first, whichever way; ties fall back to brand, then code.
-            var withNotes = paints.OrderBy(p => string.IsNullOrWhiteSpace(p.Notes));
-            var byNotes = _ascending
-                ? withNotes.ThenBy(p => TableRows.FirstLine(p.Notes), NaturalComparer.Instance)
-                : withNotes.ThenByDescending(p => TableRows.FirstLine(p.Notes), NaturalComparer.Instance);
-            return byNotes.ThenBy(p => p.Brand, NaturalComparer.Instance).ThenBy(p => p.Code, NaturalComparer.Instance);
-        }
         if (_sortKey is "match" or "type")
         {
             Func<Paint, int> rank = _sortKey == "match" ? MatchSortKey : TypeSortKey;
@@ -319,44 +330,82 @@ internal sealed partial class PaintsPage : Page
 
     // MARK: Rows
 
+    private Column[] Visible => Columns.Where(c => !c.Hideable || !_services.Settings.HiddenPaintColumns.Contains(c.Key)).ToArray();
+
+    /// <summary>Widths are kept by heading, as before columns could be hidden, so dragged widths stay.</summary>
+    private string[] LayoutWidths(Column[] columns) => _layout.Widths(columns.Select(c => c.Title).ToArray(), columns.Select(c => c.Width).ToArray());
+
+    /// <summary>Right-click a heading to hide columns, except Brand and Name (screens.md, "Paints catalogue").</summary>
+    private void Header_ContextRequested(UIElement sender, ContextRequestedEventArgs args)
+    {
+        args.Handled = true;
+        var menu = new MenuFlyout();
+        foreach (var column in Columns.Where(c => c.Hideable))
+        {
+            var item = new ToggleMenuFlyoutItem { Text = column.MenuName, IsChecked = !_services.Settings.HiddenPaintColumns.Contains(column.Key) };
+            item.Click += (_, _) =>
+            {
+                var hidden = _services.Settings.HiddenPaintColumns;
+                if (!hidden.Remove(column.Key)) hidden.Add(column.Key);
+                _services.SaveSettings();
+                Apply();
+            };
+            menu.Items.Add(item);
+        }
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(_layout.ResetItem());
+        if (args.TryGetPosition(sender, out var point)) menu.ShowAt(sender, new FlyoutShowOptions { Position = point });
+        else menu.ShowAt((FrameworkElement)sender);
+    }
+
     private void FillRow(Grid grid, object item)
     {
         var paint = (Paint)item;
         grid.DataContext = paint;
-        TableRows.Columns(grid, _layout.Widths(Titles, Widths));
-        TableRows.Cell(grid, PaintSwatch.Make(paint), 0);
-        TableRows.Cell(grid, TableRows.Text(paint.Brand), 1);
-        TableRows.Cell(grid, TableRows.Text(paint.Range, secondary: true), 2);
-        TableRows.Cell(grid, TableRows.Text(paint.Code), 3);
-        if (paint.IsMix)
-        {
-            // A mix's name has "Mix" after it, with its recipe as help.
-            var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            name.Children.Add(TableRows.Text(paint.Name));
-            name.Children.Add(TableRows.Text("Mix", secondary: true));
-            ToolTipService.SetToolTip(name, _catalogue.SecondaryLine(paint));
-            TableRows.Cell(grid, name, 4);
-        }
-        else TableRows.Cell(grid, TableRows.Text(paint.Name), 4);
-        TableRows.Cell(grid, TableRows.Text(paint.Standard?.DisplayText ?? "", secondary: true), 5);
-        var match = paint.Standard is null ? null : PaintMatch.FromRaw(paint.Match);
-        TableRows.Cell(grid, TableRows.Text(match?.Shown ?? "", secondary: true), 6);
-        var type = PaintType.FromRaw(paint.Type);
-        var typeText = TableRows.Cell(grid, TableRows.Text(type?.Shown ?? "", secondary: true), 7);
-        if (type is not null) ToolTipService.SetToolTip(typeText, type.Hint);
-
-        // A mix's Owned box can't be ticked: it's owned when every recipe paint is.
-        var isOwned = _catalogue.IsOwned(paint);
-        var owned = new CheckBox { IsChecked = isOwned, MinWidth = 0, Padding = new Thickness(0), IsEnabled = !paint.IsMix };
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(owned, $"Owned: {PaintText.DisplayName(paint)}");
-        var ownedCell = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { owned } };
-        ToolTipService.SetToolTip(ownedCell, _catalogue.OwnedHelp(paint));
-        owned.Click += (_, _) => SetOwned([paint], owned.IsChecked == true);
-        TableRows.Cell(grid, ownedCell, 8);
-        var projects = _uses.GetValueOrDefault(paint.Id) ?? [];
-        TableRows.Cell(grid, TableRows.Text(string.Join(", ", projects), secondary: true), 9);
-        if (TableRows.NotesCell(paint.Notes) is { } notes) TableRows.Cell(grid, notes, 10);
+        var columns = Visible;
+        TableRows.Columns(grid, LayoutWidths(columns));
+        for (var i = 0; i < columns.Length; i++)
+            if (Cell(paint, columns[i].Key) is { } cell) TableRows.Cell(grid, cell, i);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(grid, $"{PaintText.DisplayName(paint)}, {_catalogue.SecondaryLine(paint)}");
+    }
+
+    private FrameworkElement? Cell(Paint paint, string key)
+    {
+        switch (key)
+        {
+            case "swatch": return PaintSwatch.Make(paint);
+            case "brand": return TableRows.Text(paint.Brand);
+            case "range": return TableRows.Text(paint.Range, secondary: true);
+            case "code": return TableRows.Text(paint.Code);
+            case "name":
+                if (!paint.IsMix) return TableRows.Text(paint.Name);
+                // A mix's name has "Mix" after it, with its recipe as help.
+                var name = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+                name.Children.Add(TableRows.Text(paint.Name));
+                name.Children.Add(TableRows.Text("Mix", secondary: true));
+                ToolTipService.SetToolTip(name, _catalogue.SecondaryLine(paint));
+                return name;
+            case "standard": return TableRows.Text(paint.Standard?.DisplayText ?? "", secondary: true);
+            case "match":
+                var match = paint.Standard is null ? null : PaintMatch.FromRaw(paint.Match);
+                return TableRows.Text(match?.Shown ?? "", secondary: true);
+            case "type":
+                var type = PaintType.FromRaw(paint.Type);
+                var typeText = TableRows.Text(type?.Shown ?? "", secondary: true);
+                if (type is not null) ToolTipService.SetToolTip(typeText, type.Hint);
+                return typeText;
+            case "owned":
+                // A mix's Owned box can't be ticked: it's owned when every recipe paint is.
+                var owned = new CheckBox { IsChecked = _catalogue.IsOwned(paint), MinWidth = 0, Padding = new Thickness(0), IsEnabled = !paint.IsMix };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(owned, $"Owned: {PaintText.DisplayName(paint)}");
+                var ownedCell = new Grid { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent), Children = { owned } };
+                ToolTipService.SetToolTip(ownedCell, _catalogue.OwnedHelp(paint));
+                owned.Click += (_, _) => SetOwned([paint], owned.IsChecked == true);
+                return ownedCell;
+            case "projects": return TableRows.Text(string.Join(", ", _uses.GetValueOrDefault(paint.Id) ?? []), secondary: true);
+            case "notes": return TableRows.NotesCell(paint.Notes);
+            default: return null;
+        }
     }
 
     private List<Paint> Selected() => _list.SelectedItems.OfType<Paint>().ToList();
