@@ -4,6 +4,7 @@ using BenchBook.Core.Model;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace BenchBook.App.Services;
 
@@ -112,11 +113,13 @@ internal static class CaptureReader
             {
                 await ReadFiles(data, temporary, share, page, items, skipped);
             }
-            catch (Exception error) when (data.Contains(StandardDataFormats.Bitmap) && CouldntRead(error))
+            catch (Exception error) when (CouldntRead(error))
             {
                 items.Clear();
                 skipped.Clear();
-                filesFailed = true;
+                if (await ReadVirtualFile(data, temporary, share, page) is { } file) items.Add(file);
+                else if (!data.Contains(StandardDataFormats.Bitmap)) throw;
+                else filesFailed = true;
             }
         }
         if (data.Contains(StandardDataFormats.StorageItems) && !filesFailed)
@@ -203,8 +206,10 @@ internal static class CaptureReader
                 await ReadFiles(data, temporary, share: false, page: null, items, []);
                 if (items.OfType<CapturedItem.File>().FirstOrDefault() is { } file) return (file.Path, file.OriginalFilename ?? Path.GetFileName(file.Path));
             }
-            catch (Exception error) when (data.Contains(StandardDataFormats.Bitmap) && CouldntRead(error))
+            catch (Exception error) when (CouldntRead(error))
             {
+                if (await ReadVirtualFile(data, temporary, share: false, page: null) is { } file) return (file.Path, file.OriginalFilename ?? Path.GetFileName(file.Path));
+                if (!data.Contains(StandardDataFormats.Bitmap)) throw;
                 // The picture, then.
             }
         }
@@ -213,6 +218,74 @@ internal static class CaptureReader
         await ReadBitmap(data, temporary, share: false, page: null, pictures);
         var picture = (CapturedItem.File)pictures[0];
         return (picture.Path, "Dropped Image.png");
+    }
+
+    private const string FileDescriptorFormat = "FileGroupDescriptorW";
+    private const string FileContentsFormat = "FileContents";
+
+    /// <summary>
+    /// A file a browser hands over with no path on disk, read straight from the
+    /// drag. Windows' own way to read one, as a storage item, needs a packaged
+    /// app, so the zip releases can't use it ("The process has no package
+    /// identity"). Null when there isn't exactly one such file, or it can't be read.
+    /// </summary>
+    private static async Task<CapturedItem.File?> ReadVirtualFile(DataPackageView data, string temporary, bool share, string? page)
+    {
+        if (!data.Contains(FileDescriptorFormat) || !data.Contains(FileContentsFormat)) return null;
+        string? path = null;
+        try
+        {
+            string? name;
+            using (var descriptor = (await data.GetDataAsync(FileDescriptorFormat) as IRandomAccessStream)?.AsStreamForRead())
+            {
+                if (descriptor is null) return null;
+                using var bytes = new MemoryStream();
+                await descriptor.CopyToAsync(bytes);
+                name = DescribedFileName(bytes.ToArray());
+            }
+            if (name is null) return null;
+            using var contents = (await data.GetDataAsync(FileContentsFormat) as IRandomAccessStream)?.AsStreamForRead();
+            if (contents is null) return null;
+            Directory.CreateDirectory(temporary);
+            path = UniquePath(temporary, share ? Guid.NewGuid().ToString("N") + SafeName(Path.GetExtension(name)) : SafeName(name));
+            using (var output = new FileStream(path, FileMode.CreateNew))
+                await contents.CopyToAsync(output);
+            if (new FileInfo(path).Length == 0) throw new IOException("The file was empty.");
+            return new CapturedItem.File(path, name, PageUrl: page);
+        }
+        catch (Exception error) when (CouldntRead(error))
+        {
+            try { if (path is not null) File.Delete(path); }
+            catch (IOException) { }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The name in a FILEGROUPDESCRIPTORW that describes one file, not a folder.
+    /// Null for anything else, as only the first file's contents can be asked for.
+    /// </summary>
+    internal static string? DescribedFileName(byte[] descriptor)
+    {
+        const int First = 4, Size = 592, Attributes = 36, Name = 72, DirectoryAttribute = 0x10, HasAttributes = 0x4;
+        if (descriptor.Length < First + Size || BitConverter.ToInt32(descriptor, 0) != 1) return null;
+        var flags = BitConverter.ToInt32(descriptor, First);
+        if ((flags & HasAttributes) != 0 && (BitConverter.ToInt32(descriptor, First + Attributes) & DirectoryAttribute) != 0) return null;
+        var name = System.Text.Encoding.Unicode.GetString(descriptor, First + Name, Size - Name);
+        var end = name.IndexOf('\0');
+        name = (end < 0 ? name : name[..end]).Trim();
+        // A name with a folder in it keeps only its last part.
+        name = name[(name.LastIndexOfAny(['\\', '/']) + 1)..];
+        return name.Length == 0 ? null : name;
+    }
+
+    /// <summary>A path in the folder that isn't taken, adding " 2", " 3"… before the extension.</summary>
+    private static string UniquePath(string folder, string name)
+    {
+        var path = Path.Combine(folder, name);
+        for (var n = 2; File.Exists(path); n++)
+            path = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(name)} {n}{Path.GetExtension(name)}");
+        return path;
     }
 
     private static async Task ReadLink(DataPackageView data, List<CapturedItem> items)
