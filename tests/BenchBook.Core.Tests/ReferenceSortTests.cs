@@ -66,6 +66,21 @@ public sealed class ReferenceSortTests : IDisposable
     }
 
     [Fact]
+    public void TheViewersFollowTheProjectsSort()
+    {
+        List<string> InProject() => ReferenceOrder.InProject(_store, _project.Id).Select(ReferenceText.FallbackTitle).ToList();
+        Assert.Equal(["Wheels", "Canopy", "decal 2", "Decal 10"], InProject());
+        ProjectService.SetReferenceSort(_store, Stored, ReferenceSort.Name);
+        Assert.Equal(["Canopy", "decal 2", "Decal 10", "Wheels"], InProject());
+        ProjectService.SetReferencesAscending(_store, Stored, false);
+        Assert.Equal(["Wheels", "Decal 10", "decal 2", "Canopy"], InProject());
+        Place(3, 0);
+        Place(0, 1);
+        Assert.Equal(ReferenceSort.Custom, ReferenceSort.Of(Stored));
+        Assert.Equal(["Wheels", "Decal 10"], InProject().Take(2));
+    }
+
+    [Fact]
     public void ChoosingASortStartsInItsOwnDirection()
     {
         var project = Stored;

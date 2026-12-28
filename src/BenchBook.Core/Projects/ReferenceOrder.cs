@@ -32,6 +32,16 @@ public static class ReferenceSort
 public static class ReferenceOrder
 {
     /// <summary>
+    /// The project's references in the order its References tab shows them, by
+    /// the sort saved with the project, so the viewers step through them the same way.
+    /// </summary>
+    public static List<ReferenceEntry> InProject(LibraryStore store, string projectId)
+    {
+        var entries = store.ProjectReferences(projectId);
+        return store.Project(projectId) is { } project ? Sorted(entries, ReferenceSort.Of(project), ReferenceSort.IsAscending(project)) : entries;
+    }
+
+    /// <summary>
     /// The entries in the order the sort shows them. Ties, and references
     /// without a place in the custom order, go by date added, then id.
     /// </summary>

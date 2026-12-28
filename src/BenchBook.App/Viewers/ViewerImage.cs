@@ -3,6 +3,7 @@ using BenchBook.Core.BuildPhotos;
 using BenchBook.Core.Capture;
 using BenchBook.Core.Markups;
 using BenchBook.Core.Model;
+using BenchBook.Core.Projects;
 using BenchBook.Core.Store;
 
 namespace BenchBook.App.Viewers;
@@ -43,10 +44,10 @@ internal sealed record ViewerImage(ReferenceEntry? Reference, BuildPhotoEntry? P
     public Markup? AddNote(LibraryStore store, PixelRect drawn, double width, double height, NoteShape shape) =>
         IsBuildPhoto ? ImageNotes.Add(store, null, drawn, width, height, buildPhotoId: Id, shape: shape) : ImageNotes.Add(store, Id, drawn, width, height, shape: shape);
 
-    /// <summary>Previous and next step through the project's image references, or its build photos in grid order.</summary>
+    /// <summary>Previous and next step through the project's image references or its build photos, in the order their grid shows them.</summary>
     public List<ViewerImage> Siblings(LibraryStore store) => IsBuildPhoto
         ? BuildPhotoText.Groups(store.ProjectBuildPhotos(ProjectId)).SelectMany(g => g.Entries).Select(e => (ViewerImage)e).ToList()
-        : store.ProjectReferences(ProjectId).Where(e => e.Reference.Kind == ReferenceKind.Image).Select(e => (ViewerImage)e).ToList();
+        : ReferenceOrder.InProject(store, ProjectId).Where(e => e.Reference.Kind == ReferenceKind.Image).Select(e => (ViewerImage)e).ToList();
 
     public bool SameAs(ViewerImage other) => Ids.Comparer.Equals(Id, other.Id);
 }

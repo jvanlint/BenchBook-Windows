@@ -3,6 +3,7 @@ using BenchBook.App.Services;
 using BenchBook.Core.Capture;
 using BenchBook.Core.Markups;
 using BenchBook.Core.Model;
+using BenchBook.Core.Projects;
 using BenchBook.Core.Store;
 using BenchBook.Pdf;
 using Microsoft.UI.Xaml;
@@ -304,7 +305,7 @@ internal sealed partial class PdfViewerWindow : Window
         _thumbnails.Items.Clear();
         _problem.Visibility = Visibility.Collapsed;
 
-        _siblings = _services.WithStore(s => s.ProjectReferences(entry.Reference.ProjectId)).Where(e => e.Reference.Kind == ReferenceKind.Pdf).ToList();
+        _siblings = _services.WithStore(s => ReferenceOrder.InProject(s, entry.Reference.ProjectId)).Where(e => e.Reference.Kind == ReferenceKind.Pdf).ToList();
         var index = _siblings.FindIndex(e => Ids.Comparer.Equals(e.Reference.Id, entry.Reference.Id));
         _previous.IsEnabled = index > 0;
         _next.IsEnabled = index >= 0 && index < _siblings.Count - 1;
