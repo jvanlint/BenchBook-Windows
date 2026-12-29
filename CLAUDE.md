@@ -75,6 +75,13 @@ Decided with the user on 2026-11-13, for the open questions in
    `desktop6:FileSystemWriteVirtualization` disabled (Windows 10, which ignores
    the exclusion). Fine for a direct download; the Store would question it.
 
+8. **Sync with iPhone and iPad** (2026-12-29): the user is building an iOS
+   app on the Mac side. An iOS library syncs either with iCloud (Macs) or
+   with a PC over the local network, never both. The Mac stays iCloud only.
+   The first version is a companion: the PC holds the library, the device
+   carries it and sends small operations back. Kestrel serves it. The draft
+   protocol is `docs\spec-drafts\pc-sync.md`, meant for the Mac repo's `spec\`.
+
 Never change anything in the `..\BenchBook` folder. Read it only. If the spec
 there is wrong or out of date, tell the user.
 
@@ -501,7 +508,12 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have 
     2026-12-20. Live in the store from 2026-12-26. Settings › Browser
     Extension › Get the Edge Extension opens
     `microsoftedge.microsoft.com/addons/detail/<id>`. Partner Center's Store
-    ID and Product ID aren't needed. Chrome Web Store: not yet.
+    ID and Product ID aren't needed.
+  - Chrome Web Store: Item ID `gighofjknfcpdgcamokkabidfkgobigk`
+    (`BrowserHost.ChromeExtensionId`), from the user's dashboard on
+    2026-12-29, allowed from 2.0.4. Submitted without automatic publishing.
+    Store art is in `artifacts\chrome-store\`. Once it's live, add Get the
+    Chrome Extension to Settings with its store page.
   - Other Chrome-based browsers (Brave, Vivaldi, Opera) would need their own
     registry keys. The Mac would need its own Firefox helper (the extension
     is the same).
