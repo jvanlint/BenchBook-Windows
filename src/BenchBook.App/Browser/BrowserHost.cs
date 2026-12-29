@@ -24,11 +24,14 @@ internal static partial class BrowserHost
     /// <summary>The extension's id in the Edge Add-ons store (its CRX ID in Partner Center).</summary>
     public const string EdgeExtensionId = "lbofbmlblpmhaffbaeneknlkapablabh";
 
+    /// <summary>The extension's id in the Chrome Web Store (its Item ID in the Developer Dashboard).</summary>
+    public const string ChromeExtensionId = "gighofjknfcpdgcamokkabidfkgobigk";
+
     /// <summary>
-    /// The Edge and Chrome extension's ids: the Edge Add-ons store's, and the test copy's, fixed by the
-    /// public key in extension\chromium\test-key.txt. The Chrome Web Store's is added once known.
+    /// The Edge and Chrome extension's ids: the Edge Add-ons store's, the Chrome Web Store's, and the
+    /// test copy's, fixed by the public key in extension\chromium\test-key.txt.
     /// </summary>
-    public static readonly string[] ChromiumExtensionIds = [EdgeExtensionId, "dgfhafdhlhjcjelmfhppkpoahcmniinm"];
+    public static readonly string[] ChromiumExtensionIds = [EdgeExtensionId, ChromeExtensionId, "dgfhafdhlhjcjelmfhppkpoahcmniinm"];
 
     /// <summary>Where Edge and Chrome look for the current user's helpers.</summary>
     private static readonly string[] ChromiumRegistryKeys =
