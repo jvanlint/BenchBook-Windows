@@ -25,6 +25,20 @@ internal sealed class PhotoGroup(BuildPhotoGroup group) : List<BuildPhotoEntry>(
 }
 
 /// <summary>
+/// A group's heading. The grid sets each heading's content to its group after
+/// the heading is chosen, and a group with no template shows as its type's
+/// name ("BenchBook.App.Views.PhotoGroup"), so the heading draws the group itself.
+/// </summary>
+internal sealed partial class PhotoGroupHeader : GridViewHeaderItem
+{
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        if (newContent is PhotoGroup group) Content = BuildPhotosView.GroupHeader(group);
+    }
+}
+
+/// <summary>
 /// A project's Build Photos tab (screens.md, "Build Photos tab"): the user's
 /// own photos of the build, completed first, then work in progress by day.
 /// </summary>
@@ -100,7 +114,7 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         _gallery.GroupStyle.Add(new GroupStyle { HidesIfEmpty = true });
         _gallery.ChoosingGroupHeaderContainer += (_, args) =>
         {
-            args.GroupHeaderContainer ??= new GridViewHeaderItem();
+            args.GroupHeaderContainer ??= new PhotoGroupHeader();
             if (args.Group is PhotoGroup group) args.GroupHeaderContainer.Content = GroupHeader(group);
         };
         _gallery.ContainerContentChanging += (_, args) =>
@@ -235,7 +249,7 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         _empty.Children.Add(add);
     }
 
-    private static StackPanel GroupHeader(PhotoGroup group)
+    internal static StackPanel GroupHeader(PhotoGroup group)
     {
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
         if (group.Id == "completed") header.Children.Add(new FontIcon { Glyph = StageGlyph(true), FontSize = 14, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
