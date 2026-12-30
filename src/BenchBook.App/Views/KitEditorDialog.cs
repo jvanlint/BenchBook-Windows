@@ -66,7 +66,8 @@ internal sealed class KitEditorDialog : ContentDialog
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_rating, "Rating");
         ToolTipService.SetToolTip(_rating, "Click a star to rate the kit, or the same star again to clear it");
 
-        var draft = kit is null ? new KitDraft() : KitDraft.From(kit);
+        // A new kit starts not owned (the Mac starts it owned), so a kit for a project lands on the Shopping List.
+        var draft = kit is null ? new KitDraft { Owned = false } : KitDraft.From(kit);
         _brand.Text = draft.Brand;
         _name.Text = draft.Name;
         _scale.Text = draft.Scale;
