@@ -34,25 +34,10 @@ internal sealed class PhotoGroup(BuildPhotoGroup group) : List<BuildPhotoEntry>(
 /// </summary>
 internal sealed partial class PhotoGroupHeader : GridViewHeaderItem
 {
-    public PhotoGroupHeader()
-    {
-        // The first group's heading can be handed its group by the grid without
-        // its content changing, so check again once its group and template are known.
-        DataContextChanged += (_, args) => { if (args.NewValue is PhotoGroup group) Show(group); };
-        Loaded += (_, _) => { if (DataContext is PhotoGroup group) DispatcherQueue.TryEnqueue(() => Show(group)); };
-    }
-
     protected override void OnContentChanged(object oldContent, object newContent)
     {
         base.OnContentChanged(oldContent, newContent);
         if (newContent is PhotoGroup group) Content = BuildPhotosView.GroupHeader(group);
-    }
-
-    /// <summary>Draws the group, unless the heading already shows it.</summary>
-    public void Show(PhotoGroup group)
-    {
-        if (Content is FrameworkElement { Tag: PhotoGroup shown } && ReferenceEquals(shown, group)) return;
-        Content = BuildPhotosView.GroupHeader(group);
     }
 }
 
@@ -136,7 +121,7 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
             if (args.GroupHeaderContainer is not PhotoGroupHeader) args.GroupHeaderContainer = new PhotoGroupHeader();
             if (args.Group is PhotoGroup group) args.GroupHeaderContainer.Content = GroupHeader(group);
         };
-        // The first group's heading doesn't always come through that event, so check what's shown.
+        // The grid can fill the first heading's presenter with the bare group itself, so check what's shown.
         _gallery.LayoutUpdated += (_, _) => DrawHeadings(_gallery);
         _gallery.ContainerContentChanging += (_, args) =>
         {
@@ -290,16 +275,32 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
             {
                 case GridViewItem:
                     break;
-                case GridViewHeaderItem header:
-                    if ((header.Content as PhotoGroup ?? header.DataContext as PhotoGroup) is { } group
-                        && !(header.Content is FrameworkElement { Tag: PhotoGroup shown } && ReferenceEquals(shown, group)))
-                        header.Content = GroupHeader(group);
+                case ListViewBaseHeaderItem header:
+                    var group = header.Content as PhotoGroup ?? header.DataContext as PhotoGroup ?? (header.Content as FrameworkElement)?.Tag as PhotoGroup;
+                    // The grid can set the heading's presenter itself, so draw into what's shown.
+                    var presenter = Presenter(header);
+                    var showing = presenter is null ? header.Content : presenter.Content;
+                    if (group is null || showing is FrameworkElement { Tag: PhotoGroup shown } && ReferenceEquals(shown, group)) break;
+                    if (presenter is null) header.Content = GroupHeader(group);
+                    else presenter.Content = GroupHeader(group);
                     break;
                 case var child:
                     DrawHeadings(child);
                     break;
             }
         }
+    }
+
+    /// <summary>The ContentPresenter in a heading's template.</summary>
+    private static ContentPresenter? Presenter(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if (child is ContentPresenter presenter) return presenter;
+            if (Presenter(child) is { } found) return found;
+        }
+        return null;
     }
 
     /// <summary>The group's count in a grey pill, as the Mac's CountBadge draws it.</summary>
