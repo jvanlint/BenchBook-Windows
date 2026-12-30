@@ -34,10 +34,25 @@ internal sealed class PhotoGroup(BuildPhotoGroup group) : List<BuildPhotoEntry>(
 /// </summary>
 internal sealed partial class PhotoGroupHeader : GridViewHeaderItem
 {
+    public PhotoGroupHeader()
+    {
+        // The first group's heading can be handed its group by the grid without
+        // its content changing, so check again once its group and template are known.
+        DataContextChanged += (_, args) => { if (args.NewValue is PhotoGroup group) Show(group); };
+        Loaded += (_, _) => { if (DataContext is PhotoGroup group) DispatcherQueue.TryEnqueue(() => Show(group)); };
+    }
+
     protected override void OnContentChanged(object oldContent, object newContent)
     {
         base.OnContentChanged(oldContent, newContent);
         if (newContent is PhotoGroup group) Content = BuildPhotosView.GroupHeader(group);
+    }
+
+    /// <summary>Draws the group, unless the heading already shows it.</summary>
+    public void Show(PhotoGroup group)
+    {
+        if (Content is FrameworkElement { Tag: PhotoGroup shown } && ReferenceEquals(shown, group)) return;
+        Content = BuildPhotosView.GroupHeader(group);
     }
 }
 
@@ -255,10 +270,11 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
 
     internal static StackPanel GroupHeader(PhotoGroup group)
     {
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (group.Id == "completed") header.Children.Add(new FontIcon { Glyph = StageGlyph(true), FontSize = 14, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
-        header.Children.Add(new TextBlock { Text = group.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"] });
-        header.Children.Add(new TextBlock { Text = group.Count.ToString("N0"), Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Tag = group };
+        if (group.Id == "completed") header.Children.Add(new FontIcon { Glyph = StageGlyph(true), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        header.Children.Add(new TextBlock { Text = group.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
+        // Its own style, or the count takes the heading's larger font.
+        header.Children.Add(new TextBlock { Text = group.Count.ToString("N0"), Style = (Style)Application.Current.Resources["BodyTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, $"{group.Title}, {group.Count:N0} {(group.Count == 1 ? "photo" : "photos")}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(header, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         return header;
