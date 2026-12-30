@@ -273,12 +273,27 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Tag = group };
         if (group.Id == "completed") header.Children.Add(new FontIcon { Glyph = StageGlyph(true), FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
         header.Children.Add(new TextBlock { Text = group.Title, Style = (Style)Application.Current.Resources["BodyStrongTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center });
-        // Its own style, or the count takes the heading's larger font.
-        header.Children.Add(new TextBlock { Text = group.Count.ToString("N0"), Style = (Style)Application.Current.Resources["BodyTextBlockStyle"], VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
+        header.Children.Add(CountPill(group.Count));
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, $"{group.Title}, {group.Count:N0} {(group.Count == 1 ? "photo" : "photos")}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(header, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         return header;
     }
+
+    /// <summary>The group's count in a grey pill, as the Mac's CountBadge draws it.</summary>
+    private static Border CountPill(int count) => new()
+    {
+        Background = (Brush)Application.Current.Resources["ControlAltFillColorQuarternaryBrush"],
+        CornerRadius = new CornerRadius(9), Height = 18, Padding = new Thickness(7, 0, 7, 0),
+        VerticalAlignment = VerticalAlignment.Center,
+        // Tight text centred in a fixed height, so it sits in the middle of the pill.
+        // Its own style, or the count takes the heading's larger font.
+        Child = new TextBlock
+        {
+            Text = count.ToString("N0"), Style = (Style)Application.Current.Resources["CaptionTextBlockStyle"],
+            FontWeight = Microsoft.UI.Text.FontWeights.Medium, TextLineBounds = TextLineBounds.Tight, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"],
+        },
+    };
 
     /// <summary>A hammer for work in progress; a seal (a certificate) for completed.</summary>
     private static string StageGlyph(bool completed) => completed ? "" : "";
