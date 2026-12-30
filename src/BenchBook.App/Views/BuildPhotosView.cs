@@ -22,6 +22,9 @@ internal sealed class PhotoGroup(BuildPhotoGroup group) : List<BuildPhotoEntry>(
 {
     public string Id { get; } = group.Id;
     public string Title { get; } = group.Title;
+
+    /// <summary>The title, should a heading ever show the group as text.</summary>
+    public override string ToString() => Title;
 }
 
 /// <summary>
@@ -114,7 +117,8 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         _gallery.GroupStyle.Add(new GroupStyle { HidesIfEmpty = true });
         _gallery.ChoosingGroupHeaderContainer += (_, args) =>
         {
-            args.GroupHeaderContainer ??= new PhotoGroupHeader();
+            // The grid can offer a heading of its own, as it does for the first group.
+            if (args.GroupHeaderContainer is not PhotoGroupHeader) args.GroupHeaderContainer = new PhotoGroupHeader();
             if (args.Group is PhotoGroup group) args.GroupHeaderContainer.Content = GroupHeader(group);
         };
         _gallery.ContainerContentChanging += (_, args) =>
