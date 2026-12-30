@@ -136,6 +136,8 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
             if (args.GroupHeaderContainer is not PhotoGroupHeader) args.GroupHeaderContainer = new PhotoGroupHeader();
             if (args.Group is PhotoGroup group) args.GroupHeaderContainer.Content = GroupHeader(group);
         };
+        // The first group's heading doesn't always come through that event, so check what's shown.
+        _gallery.LayoutUpdated += (_, _) => DrawHeadings(_gallery);
         _gallery.ContainerContentChanging += (_, args) =>
         {
             if (args.InRecycleQueue || args.ItemContainer.ContentTemplateRoot is not Grid grid || args.Item is not BuildPhotoEntry entry) return;
@@ -277,6 +279,27 @@ internal sealed partial class BuildPhotosView : UserControl, IWorkspaceStatus
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, $"{group.Title}, {group.Count:N0} {(group.Count == 1 ? "photo" : "photos")}");
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetHeadingLevel(header, Microsoft.UI.Xaml.Automation.Peers.AutomationHeadingLevel.Level2);
         return header;
+    }
+
+    /// <summary>Draws any heading on screen that still shows its bare group, skipping the tiles.</summary>
+    private static void DrawHeadings(DependencyObject parent)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            switch (VisualTreeHelper.GetChild(parent, i))
+            {
+                case GridViewItem:
+                    break;
+                case GridViewHeaderItem header:
+                    if ((header.Content as PhotoGroup ?? header.DataContext as PhotoGroup) is { } group
+                        && !(header.Content is FrameworkElement { Tag: PhotoGroup shown } && ReferenceEquals(shown, group)))
+                        header.Content = GroupHeader(group);
+                    break;
+                case var child:
+                    DrawHeadings(child);
+                    break;
+            }
+        }
     }
 
     /// <summary>The group's count in a grey pill, as the Mac's CountBadge draws it.</summary>
