@@ -6,10 +6,17 @@
     CloseButtonText="Cancel"
     DefaultButton="Primary"
     PrimaryButtonClick="Save_Click">
-    <StackPanel Spacing="12" MinWidth="460">
+    <ContentDialog.Resources>
+        <!-- Room for the Markdown beside its preview (screens.md › Note editor). -->
+        <x:Double x:Key="ContentDialogMaxWidth">1000</x:Double>
+        <x:Double x:Key="ContentDialogMaxHeight">900</x:Double>
+    </ContentDialog.Resources>
+    <StackPanel x:Name="Fields" Spacing="12" Width="900">
         <TextBox x:Name="TitleBox" PlaceholderText="Title (optional)" TextChanged="Changed" AutomationProperties.Name="Title" />
-        <TextBox x:Name="TextBox" PlaceholderText="Write your note…" AcceptsReturn="True" TextWrapping="Wrap"
-                 Height="260" ScrollViewer.VerticalScrollBarVisibility="Auto" TextChanged="Changed" AutomationProperties.Name="Note" />
+        <!-- The Markdown toolbar, and the panes in a box with a hairline border, made in code. -->
+        <Border x:Name="ToolbarHost" />
+        <Border x:Name="PanesHost" Height="380" CornerRadius="6" BorderThickness="1"
+                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" />
         <TextBox x:Name="TagsBox" PlaceholderText="Tags, separated with commas" AutomationProperties.Name="Tags" />
         <TextBlock x:Name="ErrorText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}" />
     </StackPanel>

@@ -44,6 +44,10 @@ public sealed partial class ReferenceTile : ObservableObject
     public IReadOnlyList<TagChip> Tags { get; }
     public bool HasTags => Tags.Count > 0;
     public string TextPreview { get; }
+
+    /// <summary>A written note is Markdown, shown formatted; captured text shows as it came (#43).</summary>
+    public string? NotePreview => Entry.Reference.Kind == ReferenceKind.Note ? TextPreview : null;
+    public string SnippetPreview => Entry.Reference.Kind == ReferenceKind.Note ? "" : TextPreview;
     public string Duration { get; }
     public string SiteName { get; }
 
@@ -65,6 +69,8 @@ public sealed partial class ReferenceTile : ObservableObject
     public Visibility PictureVisibility => Picture is not null && !IsSiteIcon ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IconVisibility => IsSiteIcon ? Visibility.Visible : Visibility.Collapsed;
     public Visibility TextVisibility => Picture is null && TextPreview.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility NoteVisibility => NotePreview is not null ? TextVisibility : Visibility.Collapsed;
+    public Visibility SnippetVisibility => NotePreview is null ? TextVisibility : Visibility.Collapsed;
     public Visibility GlyphVisibility => Picture is null && TextPreview.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     public Visibility DurationVisibility => Picture is not null && Duration.Length > 0 && !IsSiteIcon ? Visibility.Visible : Visibility.Collapsed;
     public Visibility TagsVisibility => HasTags ? Visibility.Visible : Visibility.Collapsed;
@@ -79,6 +85,8 @@ public sealed partial class ReferenceTile : ObservableObject
         OnPropertyChanged(nameof(PictureVisibility));
         OnPropertyChanged(nameof(IconVisibility));
         OnPropertyChanged(nameof(TextVisibility));
+        OnPropertyChanged(nameof(NoteVisibility));
+        OnPropertyChanged(nameof(SnippetVisibility));
         OnPropertyChanged(nameof(GlyphVisibility));
         OnPropertyChanged(nameof(DurationVisibility));
     }

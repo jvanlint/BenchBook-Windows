@@ -137,7 +137,7 @@ internal sealed partial class ProjectKitsView : UserControl, IWorkspaceStatus
         TableRows.Columns(grid, _layout.Current);
         TableRows.Cell(grid, KitViews.Picture(_services, kit.PictureAssetId), 0);
         var name = TableRows.Cell(grid, TableRows.TwoLines(kit.Name, KitText.BrandAndNumber(kit)), 1);
-        if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
+        if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, BenchBook.Core.Library.MarkdownNotes.PlainText(notes));
         TableRows.Cell(grid, TableRows.Text(kit.Scale ?? "", secondary: true), 2);
         TableRows.Cell(grid, KitViews.StatusCell(_services, kit, Changed), 3);
         if (KitViews.LinkButton(kit) is { } link) TableRows.Cell(grid, link, 4);

@@ -1030,7 +1030,7 @@ internal sealed partial class PdfViewerWindow : Window
 
                 var field = new TextBox
                 {
-                    Text = markup.Text, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 48,
+                    AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = markup.Text, MinHeight = 48,
                     PlaceholderText = markup.Kind switch { MarkupKinds.Note => "Write a note", MarkupKinds.Highlight => "Describe this highlight", MarkupKinds.Cross => "Why is it crossed out?", _ => "What does it point to?" },
                 };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"{MarkupKinds.Name(markup.Kind)} {number}");

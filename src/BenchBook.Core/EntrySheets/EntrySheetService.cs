@@ -1,5 +1,6 @@
 using BenchBook.Core.BuildPhotos;
 using BenchBook.Core.Kits;
+using BenchBook.Core.Library;
 using BenchBook.Core.Model;
 using BenchBook.Core.Paints;
 using BenchBook.Core.Store;
@@ -56,7 +57,9 @@ public static class EntrySheetRules
     /// <summary>A new picture's caption: the first line of a build photo's notes, or a reference's note.</summary>
     public static string? Caption(BuildPhoto photo) => BuildPhotoText.Caption(photo);
 
-    public static string? Caption(Reference reference) => string.IsNullOrWhiteSpace(reference.Note) ? null : reference.Note.Trim();
+    /// <summary>The reference's note without its Markdown marks (#43).</summary>
+    public static string? Caption(Reference reference) =>
+        MarkdownNotes.PlainText(reference.Note).Trim() is { Length: > 0 } caption ? caption : null;
 
     /// <summary>By position, then when added, then id.</summary>
     public static List<EntrySheetItem> InOrder(IEnumerable<EntrySheetItem> items) =>

@@ -134,7 +134,7 @@ internal sealed partial class ProjectAftermarketView : UserControl, IWorkspaceSt
         TableRows.Columns(grid, _layout.Current);
         TableRows.Cell(grid, KitViews.Picture(_services, item.ImageAssetId), 0);
         var name = TableRows.Cell(grid, TableRows.TwoLines(item.ProductName, AftermarketKinds.SecondaryLine(item)), 1);
-        if (item.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
+        if (item.Notes is { } notes) ToolTipService.SetToolTip(name, BenchBook.Core.Library.MarkdownNotes.PlainText(notes));
         TableRows.Cell(grid, TableRows.Text(AftermarketKinds.TypeName(item.Type), secondary: true), 2);
         TableRows.Cell(grid, TableRows.Text(AftermarketKinds.MaterialName(item.Material) ?? "", secondary: true), 3);
         TableRows.Cell(grid, TableRows.Text(item.Scale ?? "", secondary: true), 4);

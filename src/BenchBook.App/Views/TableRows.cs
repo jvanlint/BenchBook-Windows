@@ -1,4 +1,5 @@
 using BenchBook.App.Services;
+using BenchBook.Core.Library;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
@@ -71,21 +72,16 @@ internal static class TableRows
     }
 
     /// <summary>
-    /// The first non-empty line of some notes, with "…" when more lines follow,
-    /// or "" for none (#40; the Mac's NotesCell.summary).
+    /// A Notes cell: the first formatted line, so a heading shows without its
+    /// "#", cut off with "…", and the whole note without its Markdown marks as
+    /// its tooltip (#40, #43, #44).
     /// </summary>
-    public static string FirstLine(string? notes)
-    {
-        var lines = (notes ?? "").Split('\n', '\r').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
-        return lines.Count == 0 ? "" : lines.Count > 1 ? lines[0] + "…" : lines[0];
-    }
-
-    /// <summary>A Notes cell: the first line, cut off with "…", and the whole note as its tooltip (#40).</summary>
     public static TextBlock? NotesCell(string? notes)
     {
         if (string.IsNullOrWhiteSpace(notes)) return null;
-        var cell = Text(FirstLine(notes), secondary: true);
-        ToolTipService.SetToolTip(cell, notes.Trim());
+        var cell = Text("", secondary: true);
+        NoteText.Fill(cell.Inlines, MarkdownNotes.Summary(notes));
+        ToolTipService.SetToolTip(cell, MarkdownNotes.PlainText(notes).Trim());
         return cell;
     }
 

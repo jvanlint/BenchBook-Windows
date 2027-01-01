@@ -33,7 +33,7 @@ internal sealed class PaintEditorDialog : ContentDialog
     private readonly ColorPicker _colour = new() { IsAlphaEnabled = false, IsMoreButtonVisible = true, ColorSpectrumShape = ColorSpectrumShape.Ring };
     private readonly ContentControl _preview = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly CheckBox _owned = new() { Content = "I Own This Paint" };
-    private readonly TextBox _notes = new() { Header = "Notes", PlaceholderText = "Optional, e.g. thin 1:1 with X-20A", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64 };
+    private readonly NotesField _notes;
     private readonly TextBlock _hint = new() { TextWrapping = TextWrapping.Wrap };
 
     // A mix's recipe.
@@ -66,6 +66,8 @@ internal sealed class PaintEditorDialog : ContentDialog
         _brand.PlaceholderText = _isMix ? "Required, e.g. Custom or your name" : "Required, e.g. Tamiya";
         _code.PlaceholderText = _isMix ? "Optional" : "Required, e.g. XF-54";
         _name.PlaceholderText = _isMix ? "Required, e.g. Faded Sky Grey" : "e.g. Dark Sea Grey";
+        _notes = new NotesField(services, "Notes", "Paint Notes",
+            () => $"{_code.Text.Trim()} {_name.Text.Trim()}".Trim() is { Length: > 0 } name ? name : "New Paint", paint?.Notes);
 
         if (paint is not null)
         {
@@ -77,7 +79,6 @@ internal sealed class PaintEditorDialog : ContentDialog
             _standardCode.Text = paint.StandardCode;
             _matchRaw = paint.Match;
             _typeRaw = paint.Type;
-            _notes.Text = paint.Notes ?? "";
         }
         else if (standard is { } guide)
         {
@@ -355,7 +356,7 @@ internal sealed class PaintEditorDialog : ContentDialog
         Brand = _brand.Text, Range = _isMix ? "" : _range.Text, Code = _code.Text, Name = _name.Text,
         StandardSystem = _systemRaw, StandardCode = _standardCode.Text, Match = _matchRaw, Type = _typeRaw,
         IsMix = _isMix,
-        Notes = _notes.Text.Replace("\r\n", "\n").Replace('\r', '\n'),
+        Notes = _notes.Text,
         SwatchHex = _showSwatch.IsChecked == true ? PaintSwatch.Hex(_colour.Color) : null,
         IsOwned = !_isMix && _owned.IsChecked == true,
         Recipe = _recipe.ToList(),

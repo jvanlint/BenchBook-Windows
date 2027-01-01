@@ -323,6 +323,30 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have 
   extension change only adds `.avif` to a nameless upload, so the published
   extensions needn't be re-uploaded for it. Without the AV1 Video Extension,
   tiles and the viewer say so (`ImageViewerWindow.CodecNote`).
+- **Done:** Markdown in notes (#43 to #45, Mac #129 to #131, up to Mac
+  `b7d80ef`; no schema change). `Core\Library\MarkdownNotes.cs` parses with
+  Markdig (pipe tables, task lists, `~~`) into `NoteBlock`s: paragraphs
+  (soft breaks kept as new lines), headings, lists (numbers, tasks, nested),
+  quotes, code, tables with alignment, and rules; a picture is a link to it.
+  Only http, https and mailto links open. `Runs` gives the formatted lines
+  for short places (tiles, `Summary` for the Notes column), and `PlainText`
+  drops the marks (tooltips, captions, Search rows). `Views\NoteText.cs`
+  draws the blocks (`View`), in `NotePalette.Screen` or `Paper` colours; a
+  list is one grid so its numbers line up on the right. Editors have a
+  `NotesField`; Add Notes… or Edit Notes… opens `NotesEditorWindow`, a modal
+  window owned by the window underneath (a dialog can't open over a dialog),
+  with `MarkdownEditor`'s toolbar and panes. The Note editor dialog has the
+  same, 900 px wide. Edit, Split or Preview is `Settings.NotesEditorMode`; in
+  Split the Preview follows the TextBox's own ScrollViewer. Block buttons
+  work on `\n` text: the TextBox's `\r` line breaks are swapped one for one.
+  Fluent has no strikethrough, numbered list, quote or `</>` icons, so those
+  buttons are text in the system font; Heading is a DropDownButton
+  (Ctrl+Alt+1 to 3, as in Word). Print… (`Views\NotesPrinter.cs`) uses
+  `PrintManagerInterop` and `PrintDocument`: pieces (blocks, list items) are
+  measured, laid out by `Core\Library\PrintPagination.cs` (a port with its
+  tests), and clipped onto a canvas per page, at least half an inch in.
+  Markdig moved from the app to Core. New kits start not owned (Mac #128),
+  as 2.0.5 already did.
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.

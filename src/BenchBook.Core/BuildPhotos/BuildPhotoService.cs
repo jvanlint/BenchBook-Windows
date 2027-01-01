@@ -1,5 +1,6 @@
 using System.Globalization;
 using BenchBook.Core.Capture;
+using BenchBook.Core.Library;
 using BenchBook.Core.Model;
 using BenchBook.Core.Store;
 
@@ -34,9 +35,9 @@ public static class BuildPhotoText
 
     public static string StageName(BuildPhoto photo) => IsCompleted(photo) ? "Completed" : "WIP";
 
-    /// <summary>The first non-empty line of the notes, if there are any.</summary>
+    /// <summary>The first non-empty line of the notes as they read, without their Markdown marks (#43, #44).</summary>
     public static string? Caption(BuildPhoto photo) =>
-        photo.Notes?.Split('\n', '\r').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+        MarkdownNotes.PlainText(photo.Notes).Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
 
     /// <summary>Completed photos first, then newest taken first. Ties: the one added later first.</summary>
     public static IOrderedEnumerable<T> GalleryOrder<T>(IEnumerable<T> items, Func<T, BuildPhoto> photo) =>

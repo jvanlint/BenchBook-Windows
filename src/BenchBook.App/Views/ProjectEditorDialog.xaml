@@ -13,9 +13,8 @@
             <TextBox x:Name="SubjectBox" Header="Subject" PlaceholderText="e.g. F-16CJ Block 50" />
             <TextBox x:Name="MarkingsBox" Header="Markings Scheme" PlaceholderText="Optional" />
             <ComboBox x:Name="StatusBox" Header="Status" MinWidth="200" />
-            <TextBox x:Name="NotesBox" Header="Notes" PlaceholderText="Optional"
-                     AcceptsReturn="True" TextWrapping="Wrap" MinHeight="96" MaxHeight="220"
-                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <!-- The notes field, made in code. -->
+            <Border x:Name="NotesHost" />
             <StackPanel x:Name="KitsPanel" Spacing="6" Visibility="Collapsed" />
             <TextBlock x:Name="NameHint" Text="Enter a name to save the project."
                        Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

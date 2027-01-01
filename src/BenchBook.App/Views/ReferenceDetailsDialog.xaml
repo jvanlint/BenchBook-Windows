@@ -12,8 +12,8 @@
         <StackPanel Spacing="12" MinWidth="480" Padding="0,0,12,0">
             <TextBox x:Name="TitleBox" Header="Title" />
             <TextBox x:Name="TagsBox" Header="Tags" PlaceholderText="Separate tags with commas" />
-            <TextBox x:Name="NoteBox" Header="Note" PlaceholderText="Optional" AcceptsReturn="True" TextWrapping="Wrap"
-                     MinHeight="72" MaxHeight="180" ScrollViewer.VerticalScrollBarVisibility="Auto" />
+            <!-- The notes field, made in code. -->
+            <Border x:Name="NoteHost" />
 
             <StackPanel x:Name="TextSection" Spacing="4" Visibility="Collapsed">
                 <TextBlock Text="Text" Style="{StaticResource BodyStrongTextBlockStyle}" />

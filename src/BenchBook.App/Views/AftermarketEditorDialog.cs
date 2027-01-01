@@ -36,7 +36,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
     private readonly CheckBox _forSale = new() { Content = "For Sale" };
     private readonly TextBox _salePrice = new() { Header = "Sale Price", PlaceholderText = "Optional" };
     private readonly TextBlock _priceError = new() { Text = "Enter prices as numbers, such as 18.50.", Visibility = Visibility.Collapsed };
-    private readonly TextBox _notes = new() { Header = "Notes", PlaceholderText = "Optional", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 64 };
+    private readonly NotesField _notes;
     private readonly PictureWell _picture;
     private readonly TextBlock _error = new() { TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
     private string? _unknownType;
@@ -90,7 +90,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         _pricePaid.Text = draft.PricePaid;
         _forSale.IsChecked = draft.ForSale;
         _salePrice.Text = draft.SalePrice;
-        _notes.Text = draft.Notes;
+        _notes = new NotesField(services, "Notes", "Part Notes", () => _name.Text.Trim() is { Length: > 0 } name ? name : "New Part", draft.Notes);
         // A type or material this version doesn't know is kept unless it's changed.
         _unknownType = AftermarketKinds.Types.Contains(draft.Type) ? null : draft.Type;
         _unknownMaterial = draft.Material is null || AftermarketKinds.Materials.Contains(draft.Material) ? null : draft.Material;
@@ -155,7 +155,7 @@ internal sealed class AftermarketEditorDialog : ContentDialog
         Status = (_status.SelectedItem as ComboBoxItem)?.Tag as string ?? KitStatus.Bnib,
         Stars = _rating.Value is >= 1 and <= 5 ? (int)Math.Round(_rating.Value) : null,
         ProductUrl = _url.Text, PricePaid = _pricePaid.Text, ForSale = _forSale.IsChecked == true, SalePrice = _salePrice.Text,
-        Notes = _notes.Text.Replace("\r\n", "\n").Replace('\r', '\n'),
+        Notes = _notes.Text,
     };
 
     private void UpdateState()

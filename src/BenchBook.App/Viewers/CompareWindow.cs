@@ -259,7 +259,7 @@ internal sealed partial class CompareWindow : Window
             header.Children.Add(delete);
             header.ContextFlyout = NoteDrawing.Menu(note, shape => ChangeShape(pane, note, shape), () => _ = DeleteNote(pane, note));
 
-            var field = new TextBox { Text = note.Text, PlaceholderText = "Describe this feature", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
+            var field = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = note.Text, PlaceholderText = "Describe this feature", MinHeight = 56 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"Note {number}");
             ToolTipService.SetToolTip(field, "Enter saves the note. Shift+Enter starts a new line.");
             field.GotFocus += (_, _) => pane.SelectNote(note.Id);

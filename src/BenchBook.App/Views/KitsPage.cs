@@ -309,7 +309,7 @@ internal sealed partial class KitsPage : Page
             case "brand": return TableRows.Text(kit.Brand);
             case "name":
                 var name = TableRows.Text(kit.Name);
-                if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
+                if (kit.Notes is { } notes) ToolTipService.SetToolTip(name, BenchBook.Core.Library.MarkdownNotes.PlainText(notes));
                 return name;
             case "notes": return TableRows.NotesCell(kit.Notes);
             case "scale": return TableRows.Text(kit.Scale ?? "", secondary: true);

@@ -285,13 +285,15 @@ internal sealed partial class EntrySheetWindow : Window
     /// </summary>
     private TextBox Field(string header, Func<string?> get, string placeholder, Action<string> set, bool multiline = false)
     {
-        var box = new TextBox { Header = header, Text = get() ?? "", PlaceholderText = placeholder };
+        var box = new TextBox { Header = header, PlaceholderText = placeholder };
         if (multiline)
         {
+            // Before Text: a TextBox keeps only the first line of text set while it's single-line.
             box.AcceptsReturn = true;
             box.TextWrapping = TextWrapping.Wrap;
             box.MinHeight = 96;
         }
+        box.Text = get() ?? "";
         box.TextChanged += (_, _) =>
         {
             var text = Lines(box.Text);
@@ -348,8 +350,8 @@ internal sealed partial class EntrySheetWindow : Window
         var suggested = SuggestedWorkDone();
         var workDone = new TextBox
         {
-            Header = "Work done", Text = sheet.WorkDone ?? suggested, PlaceholderText = "Changes and additions to the kit, one per line",
             AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 120,
+            Header = "Work done", Text = sheet.WorkDone ?? suggested, PlaceholderText = "Changes and additions to the kit, one per line",
         };
         var fillIn = new Button { Content = "Fill In from Project" };
         void ShowWorkDone()
@@ -439,8 +441,8 @@ internal sealed partial class EntrySheetWindow : Window
             // A reference's caption starts as its note, which can have several lines.
             var caption = new TextBox
             {
-                Text = item.Caption ?? "", PlaceholderText = "Caption", VerticalAlignment = VerticalAlignment.Center,
                 AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+                Text = item.Caption ?? "", PlaceholderText = "Caption", VerticalAlignment = VerticalAlignment.Center,
             };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(caption, "Caption");
             caption.TextChanged += (_, _) =>

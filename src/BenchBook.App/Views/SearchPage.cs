@@ -127,7 +127,7 @@ internal sealed partial class SearchPage : Page
         TableRows.Cell(row, KitViews.Picture(_services, kit.PictureAssetId, 36), 0);
         var details = string.Join(" · ", new[] { kit.Scale, kit.Number, BenchBook.Core.Kits.KitText.StatusOrNotOwned(kit) }.Where(t => !string.IsNullOrWhiteSpace(t)));
         var text = TableRows.TwoLines($"{kit.Brand} {kit.Name}", details);
-        if (kit.Notes is { } notes) text.Children.Add(Secondary(notes));
+        if (kit.Notes is { } notes) text.Children.Add(Secondary(BenchBook.Core.Library.MarkdownNotes.PlainText(notes)));
         TableRows.Cell(row, text, 1);
 
         var menu = new MenuFlyout();
@@ -194,7 +194,7 @@ internal sealed partial class SearchPage : Page
             BenchBook.Core.Paints.AftermarketKinds.TypeName(item.Type), item.Scale, item.Fits is { } fits ? $"fits {fits}" : null, project?.Name,
         }.Where(t => !string.IsNullOrWhiteSpace(t)));
         var text = TableRows.TwoLines(BenchBook.Core.Paints.AftermarketKinds.DisplayName(item), details);
-        if (item.Notes is { } notes) text.Children.Add(Secondary(notes));
+        if (item.Notes is { } notes) text.Children.Add(Secondary(BenchBook.Core.Library.MarkdownNotes.PlainText(notes)));
         TableRows.Cell(row, text, 1);
 
         async Task Edit()

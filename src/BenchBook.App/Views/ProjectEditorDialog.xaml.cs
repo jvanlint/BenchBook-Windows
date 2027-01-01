@@ -38,7 +38,9 @@ public sealed partial class ProjectEditorDialog : ContentDialog
         NameBox.Text = name ?? draft.Name;
         SubjectBox.Text = draft.Subject;
         MarkingsBox.Text = draft.MarkingsScheme;
-        NotesBox.Text = draft.Notes;
+        _notes = new NotesField(services, "Notes", "Project Notes",
+            () => NameBox.Text.Trim() is { Length: > 0 } title ? title : "New Project", draft.Notes);
+        NotesHost.Child = _notes;
         // A status this version doesn't know shows as Researching, but is kept unless changed.
         _unknownStatus = ProjectStatus.All.Contains(draft.Status) ? null : draft.Status;
         StatusBox.SelectedIndex = Math.Max(0, ProjectStatus.All.ToList().IndexOf(draft.Status));
@@ -56,6 +58,7 @@ public sealed partial class ProjectEditorDialog : ContentDialog
     }
 
     private readonly List<Kit> _kits = [];
+    private readonly NotesField _notes;
     private Func<Task>? _next;
 
     /// <summary>
@@ -139,7 +142,7 @@ public sealed partial class ProjectEditorDialog : ContentDialog
         Name = NameBox.Text,
         Subject = SubjectBox.Text,
         MarkingsScheme = MarkingsBox.Text,
-        Notes = NotesBox.Text,
+        Notes = _notes.Text,
         Status = _unknownStatus is not null && !_statusTouched
             ? _unknownStatus
             : ProjectStatus.All[Math.Max(0, StatusBox.SelectedIndex)],

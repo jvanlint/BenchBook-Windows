@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:BenchBook.App.ViewModels"
+    xmlns:views="using:BenchBook.App.Views"
     AllowDrop="True"
     DragOver="View_DragOver"
     DragLeave="View_DragLeave"
@@ -80,7 +81,10 @@
                                 <TextBlock Text="{x:Bind SiteName}" Style="{StaticResource CaptionTextBlockStyle}"
                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
-                            <TextBlock Text="{x:Bind TextPreview}" Visibility="{x:Bind TextVisibility, Mode=OneWay}"
+                            <TextBlock Text="{x:Bind SnippetPreview}" Visibility="{x:Bind SnippetVisibility, Mode=OneWay}"
+                                       Margin="10" TextWrapping="Wrap" MaxLines="7" TextTrimming="CharacterEllipsis"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <TextBlock views:NotePreview.Notes="{x:Bind NotePreview}" Visibility="{x:Bind NoteVisibility, Mode=OneWay}"
                                        Margin="10" TextWrapping="Wrap" MaxLines="7" TextTrimming="CharacterEllipsis"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                             <StackPanel Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" VerticalAlignment="Center" Spacing="6" Padding="8">

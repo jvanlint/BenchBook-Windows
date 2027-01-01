@@ -326,7 +326,7 @@ internal sealed partial class AftermarketPage : Page
             case "brand": return TableRows.Text(item.Manufacturer);
             case "name":
                 var name = TableRows.Text(item.ProductName);
-                if (item.Notes is { } notes) ToolTipService.SetToolTip(name, notes);
+                if (item.Notes is { } notes) ToolTipService.SetToolTip(name, BenchBook.Core.Library.MarkdownNotes.PlainText(notes));
                 return name;
             case "notes": return TableRows.NotesCell(item.Notes);
             case "scale": return TableRows.Text(item.Scale ?? "", secondary: true);

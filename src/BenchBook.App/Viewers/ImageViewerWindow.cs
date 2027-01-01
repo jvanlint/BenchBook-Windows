@@ -684,7 +684,7 @@ internal sealed partial class ImageViewerWindow : Window
             // Right-click the note's title: Change to Oval or Box, and Delete Note….
             header.ContextFlyout = NoteDrawing.Menu(note, shape => ChangeShape(note, shape), () => _ = DeleteNote(note));
 
-            var field = new TextBox { Text = note.Text, PlaceholderText = "Describe this feature", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 56 };
+            var field = new TextBox { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = note.Text, PlaceholderText = "Describe this feature", MinHeight = 56 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(field, $"Note {number}");
             field.GotFocus += (_, _) => Select(note.Id, fromPanel: true);
             field.LostFocus += (_, _) => SaveText(note, field.Text);
@@ -832,7 +832,9 @@ internal sealed partial class ImageViewerWindow : Window
             if (label == below)
             {
                 section.Children.Add(new TextBlock { Text = label, Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"] });
-                section.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true });
+                // Notes show their Markdown formatted (#43, #44).
+                var palette = BenchBook.App.Views.NotePalette.Screen();
+                section.Children.Add(BenchBook.App.Views.NoteText.View(value, palette with { Text = palette.Secondary }));
                 continue;
             }
             var row = new Grid { ColumnSpacing = 12 };

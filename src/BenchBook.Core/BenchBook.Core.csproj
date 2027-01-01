@@ -9,6 +9,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <PackageReference Include="NetSparkleUpdater.SparkleUpdater" Version="3.1.0" />
+    <!-- Markdown parsing (BSD-2), for the Markdown viewer and notes. The app draws it with WinUI's own text elements. -->
+    <PackageReference Include="Markdig" Version="1.5.1" />
   </ItemGroup>
 
   <ItemGroup>

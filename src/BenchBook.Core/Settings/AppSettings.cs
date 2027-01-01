@@ -19,6 +19,8 @@ public sealed class AppSettings
     public bool ShowsChecklist { get; set; }
     /// <summary>Hide Ticked in the Checklist panel, for every project (#120).</summary>
     public bool ChecklistHidesTicked { get; set; }
+    /// <summary>How the Notes editor and the Note editor show notes: "edit", "split" or "preview" (#43).</summary>
+    public string NotesEditorMode { get; set; } = "split";
     public string NewProjectStatus { get; set; } = ProjectStatus.Researching;
     /// <summary>The sidebar's status filter; null shows every project.</summary>
     public string? ProjectStatusFilter { get; set; }

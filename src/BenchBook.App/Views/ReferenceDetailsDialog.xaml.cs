@@ -14,6 +14,7 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
 {
     private readonly AppServices _services;
     private ReferenceEntry _entry;
+    private readonly NotesField _note;
 
     public ReferenceDetailsDialog(AppServices services, ReferenceEntry entry)
     {
@@ -25,7 +26,9 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
         TitleBox.Text = reference.Title ?? "";
         TitleBox.PlaceholderText = ReferenceText.FallbackTitle(entry with { Reference = WithoutTitle(reference) });
         TagsBox.Text = string.Join(", ", entry.Tags.Select(t => t.Name));
-        NoteBox.Text = reference.Note ?? "";
+        _note = new NotesField(services, "Note", "Reference Note",
+            () => TitleBox.Text.Trim() is { Length: > 0 } title ? title : TitleBox.PlaceholderText, reference.Note);
+        NoteHost.Child = _note;
 
         if (reference.Kind == ReferenceKind.TextSnippet && reference.Text is { } text)
         {
@@ -215,7 +218,7 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
         footer.Foreground = secondary;
         var note = new TextBox
         {
-            Header = "Note", Text = moment?.Note ?? "", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+            Header = "Note", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Text = moment?.Note ?? "",
             MinHeight = 76, MaxHeight = 140, HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         ScrollViewer.SetVerticalScrollBarVisibility(note, ScrollBarVisibility.Auto);
@@ -418,7 +421,7 @@ public sealed partial class ReferenceDetailsDialog : ContentDialog
         {
             _services.WithStore(s =>
             {
-                ReferenceService.UpdateDetails(s, _entry.Reference, TitleBox.Text, NoteBox.Text.Replace("\r\n", "\n").Replace('\r', '\n'), TagsBox.Text);
+                ReferenceService.UpdateDetails(s, _entry.Reference, TitleBox.Text, _note.Text, TagsBox.Text);
                 return 0;
             });
         }
