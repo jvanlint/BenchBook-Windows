@@ -24,7 +24,7 @@ public sealed class AppSettings
     public string NewProjectStatus { get; set; } = ProjectStatus.Researching;
     /// <summary>The sidebar's status filter; null shows every project.</summary>
     public string? ProjectStatusFilter { get; set; }
-    /// <summary>How the sidebar sorts projects: name, dateCreated or lastUpdated.</summary>
+    /// <summary>How the sidebar sorts projects: name, dateCreated, lastUpdated or status.</summary>
     public string ProjectSort { get; set; } = Projects.ProjectSort.Name;
     /// <summary>Columns hidden on the Kits screen, by key.</summary>
     public List<string> HiddenKitColumns { get; set; } = [];

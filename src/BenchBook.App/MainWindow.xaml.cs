@@ -859,13 +859,14 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Sorted by Last Updated, an edit can move a project up the list. Moves
+    /// Sorted by Last Updated, an edit can move a project up the list; sorted
+    /// by Status, a new status moves it to its group. Moves
     /// the items into the new order without rebuilding the sidebar, keeping the
     /// selection.
     /// </summary>
     private void ReorderProjects()
     {
-        if (_services.Settings.ProjectSort != BenchBook.Core.Projects.ProjectSort.LastUpdated) return;
+        if (_services.Settings.ProjectSort is not (BenchBook.Core.Projects.ProjectSort.LastUpdated or BenchBook.Core.Projects.ProjectSort.Status)) return;
         var all = Navigation.MenuItems.OfType<NavigationViewItem>().Where(i => i.Tag is Project).ToList();
         if (all.Count < 2) return;
         var fresh = _services.WithStore(s => s.Projects()).ToDictionary(p => p.Id, Ids.Comparer);
@@ -877,8 +878,8 @@ public sealed partial class MainWindow : Window
     private void ReorderSection(List<NavigationViewItem> items, Dictionary<string, Project> fresh)
     {
         if (items.Count < 2) return;
-        var dates = items.ToDictionary(i => i, i => fresh.TryGetValue(((Project)i.Tag).Id, out var p) ? p.UpdatedAt : ((Project)i.Tag).UpdatedAt);
-        var sorted = items.OrderByDescending(i => dates[i]).ThenBy(i => ((Project)i.Tag).Name, NaturalComparer.Instance).ToList();
+        var current = items.ToDictionary(i => fresh.TryGetValue(((Project)i.Tag).Id, out var p) ? p : (Project)i.Tag, i => i);
+        var sorted = BenchBook.Core.Projects.ProjectSort.Sorted(current.Keys, _services.Settings.ProjectSort).Select(p => current[p]).ToList();
         if (sorted.SequenceEqual(items)) return;
         var selected = Navigation.SelectedItem;
         var start = Navigation.MenuItems.IndexOf(items[0]);

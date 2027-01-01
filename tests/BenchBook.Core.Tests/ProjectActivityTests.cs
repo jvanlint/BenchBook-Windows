@@ -124,4 +124,17 @@ public class ProjectActivityTests
         Assert.Equal(["spitfire 9", "Spitfire 10", "Avenger"], ProjectSort.Sorted(projects, ProjectSort.LastUpdated).Select(p => p.Name));
         Assert.Equal(ProjectSort.Sorted(projects, ProjectSort.Name), ProjectSort.Sorted(projects, "unknown"));
     }
+
+    [Fact]
+    public void TheSidebarSortsByStatusInBuildOrder()
+    {
+        Project Make(string name, string? status) => new() { Id = Ids.New(), Name = name, Subject = "", Status = status, CreatedAt = Old, UpdatedAt = Old };
+        var projects = new[]
+        {
+            Make("Tiger", ProjectStatus.Completed), Make("Zero", ProjectStatus.Researching), Make("Mustang", ProjectStatus.Paused),
+            Make("Bf 109", ProjectStatus.InProgress), Make("Avenger", null), Make("Corsair", ProjectStatus.Completed),
+        };
+        // No status is Researching; projects with the same status are in name order.
+        Assert.Equal(["Avenger", "Zero", "Bf 109", "Mustang", "Corsair", "Tiger"], ProjectSort.Sorted(projects, ProjectSort.Status).Select(p => p.Name));
+    }
 }

@@ -32,17 +32,22 @@ public static class ProjectSort
     public const string Name = "name";
     public const string DateCreated = "dateCreated";
     public const string LastUpdated = "lastUpdated";
+    public const string Status = "status";
 
-    public static readonly IReadOnlyList<string> All = [Name, DateCreated, LastUpdated];
+    public static readonly IReadOnlyList<string> All = [Name, DateCreated, LastUpdated, Status];
 
     public static string Shown(string sort) => sort switch
     {
         DateCreated => "Date Created",
         LastUpdated => "Last Updated",
+        Status => "Status",
         _ => "Name",
     };
 
-    /// <summary>Name A to Z, newest created first, or most recently updated first. Ties fall back to name.</summary>
+    /// <summary>
+    /// Name A to Z, newest created first, most recently updated first, or by
+    /// status in the order a build goes through (#46). Ties fall back to name.
+    /// </summary>
     public static List<Project> Sorted(IEnumerable<Project> projects, string? sort)
     {
         var byName = projects.OrderBy(p => p.Name, NaturalComparer.Instance);
@@ -50,9 +55,14 @@ public static class ProjectSort
         {
             DateCreated => projects.OrderByDescending(p => p.CreatedAt).ThenBy(p => p.Name, NaturalComparer.Instance),
             LastUpdated => projects.OrderByDescending(p => p.UpdatedAt).ThenBy(p => p.Name, NaturalComparer.Instance),
+            Status => projects.OrderBy(StageOrder).ThenBy(p => p.Name, NaturalComparer.Instance),
             _ => byName,
         }).ToList();
     }
+
+    /// <summary>Researching, In Progress, Paused, then Completed. No status, or one from a newer version, is Researching.</summary>
+    private static int StageOrder(Project project) =>
+        Math.Max(ProjectStatus.All.ToList().IndexOf(project.Status ?? ProjectStatus.Researching), 0);
 }
 
 /// <summary>Project rules, so screens don't repeat them (behaviour.md, "Deleting").</summary>

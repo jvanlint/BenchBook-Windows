@@ -347,6 +347,10 @@ Windows project, not there). As of Mac `98543ab` (2.0.0), the issues below have 
   tests), and clipped onto a canvas per page, at least half an inch in.
   Markdig moved from the app to Core. New kits start not owned (Mac #128),
   as 2.0.5 already did.
+- **Done:** sorting projects by Status (#46, Mac `ced17f9`): Researching,
+  In Progress, Paused, then Completed, each in name order; stored as
+  `status`. Sorted by Status or Last Updated, the sidebar reorders its items
+  in place after a change (`MainWindow.ReorderProjects`).
 - **Done:** update checks (`Core\Updates`, `Services\AppUpdates.cs`), live
   since 1.4.0 on 2026-11-29. See "Updates" under Releasing. The key was made
   on 2026-11-26.
