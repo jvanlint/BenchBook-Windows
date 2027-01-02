@@ -72,13 +72,9 @@ internal sealed partial class ImageViewerWindow : Window
     private List<ViewerImage> _siblings = [];
 
     // The image, laid out at one unit per image pixel; zoom scales it.
-    private readonly ScrollViewer _scroller = new()
-    {
-        ZoomMode = ZoomMode.Enabled, MinZoomFactor = 0.1f, MaxZoomFactor = 16f,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-        HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Enabled,
-        IsTabStop = true,
-    };
+    // ScrollView, not ScrollViewer: it zooms around a point in one step, so a zoom doesn't flash (#48).
+    // The wheel is BenchBook's: it zooms rather than scrolls.
+    private readonly ScrollView _scroller = ZoomingScrollView.Create();
     private readonly CursorCanvas _surface = new() { Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
 
     /// <summary>
@@ -153,26 +149,22 @@ internal sealed partial class ImageViewerWindow : Window
         _surface.Children.Add(_overlay);
         _overlay.Children.Add(_drawing);
         _scroller.Content = _surface;
-        _scroller.ViewChanged += (_, e) =>
-        {
-            if (!e.IsIntermediate && _pendingZoom is { } p && Math.Abs(_scroller.ZoomFactor - p.Zoom) < 0.0005f) FinishZoom();
-            UpdateZoomText();
-            DrawBoxes();
-        };
+        _scroller.ViewChanged += (_, _) => { UpdateZoomText(); DrawBoxes(); };
+        _scroller.ZoomCompleted += (_, e) => ZoomCompleted(e.CorrelationId);
         _scroller.SizeChanged += (_, _) => { if (_loaded && _fitOnResize) Fit(); };
 
         _surface.PointerPressed += Surface_PointerPressed;
         _surface.PointerMoved += Surface_PointerMoved;
         _surface.PointerReleased += Surface_PointerReleased;
         _surface.PointerCaptureLost += (_, _) => { if (_drag != Drag.None) EndDrag(commit: false); };
-        // The scroll wheel zooms around the pointer (Ctrl+wheel also works anywhere in the view).
-        _surface.PointerWheelChanged += (_, e) =>
+        // The scroll wheel zooms around the pointer, anywhere in the view.
+        _scroller.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler((_, e) =>
         {
             if (!_loaded) return;
             var delta = e.GetCurrentPoint(_scroller).Properties.MouseWheelDelta;
             ZoomAround(e.GetCurrentPoint(_scroller).Position, Math.Pow(1.15, delta / 120.0));
             e.Handled = true;
-        };
+        }), handledEventsToo: true);
 
         var commands = new CommandBar { DefaultLabelPosition = CommandBarDefaultLabelPosition.Collapsed, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
         Tip(_previous, "Previous Image (Ctrl+[)");
@@ -419,18 +411,16 @@ internal sealed partial class ImageViewerWindow : Window
     private void Fit()
     {
         if (!_loaded || _scroller.ViewportWidth <= 0) return;
-        _pendingZoom = null;
         var zoom = Math.Min(_scroller.ViewportWidth / (_imageWidth * _layout), _scroller.ViewportHeight / (_imageHeight * _layout));
-        // Small images aren't enlarged past actual size.
-        _scroller.ChangeView(0, 0, (float)Math.Clamp(Math.Min(zoom, ActualZoom), _scroller.MinZoomFactor, _scroller.MaxZoomFactor), disableAnimation: true);
+        // Small images aren't enlarged past actual size. The whole picture fits, so there's nothing to scroll.
+        ZoomTo(Math.Min(zoom, ActualZoom), null);
         _fitOnResize = true;
     }
 
     private void ActualSize()
     {
         _fitOnResize = false;
-        _pendingZoom = null;
-        _scroller.ChangeView(null, null, Math.Clamp(ActualZoom, _scroller.MinZoomFactor, _scroller.MaxZoomFactor), disableAnimation: true);
+        ZoomTo(ActualZoom, null);
     }
 
     private void ZoomBy(double factor)
@@ -439,47 +429,47 @@ internal sealed partial class ImageViewerWindow : Window
         ZoomAround(new Windows.Foundation.Point(_scroller.ViewportWidth / 2, _scroller.ViewportHeight / 2), factor);
     }
 
-    /// <summary>A zoom asked for that hasn't happened yet, and where its content point goes.</summary>
-    private (float Zoom, double ContentX, double ContentY, double ViewX, double ViewY)? _pendingZoom;
-
-    /// <summary>The zoom, counting one that's still on its way, so quick clicks build on each other.</summary>
-    private float TargetZoom => _pendingZoom?.Zoom ?? _scroller.ZoomFactor;
-
-    /// <summary>The content point (unzoomed units) at a place in the view, once any pending zoom is done.</summary>
-    private (double X, double Y) ContentAt(Windows.Foundation.Point view) => _pendingZoom is { } p
-        ? (p.ContentX + (view.X - p.ViewX) / p.Zoom, p.ContentY + (view.Y - p.ViewY) / p.Zoom)
-        : ((_scroller.HorizontalOffset + view.X) / _scroller.ZoomFactor, (_scroller.VerticalOffset + view.Y) / _scroller.ZoomFactor);
-
-    /// <summary>
-    /// Zooms, then puts a point of the content (in unzoomed units) at a place in the
-    /// view. The zoom is applied first: an offset set together with a new zoom is
-    /// limited to what the old zoom could scroll to, which lands in the wrong place.
-    /// The scroll waits until the zoom has happened (<see cref="FinishZoom"/>):
-    /// asked for earlier, it keeps the old zoom and cancels the new one.
-    /// </summary>
-    private void ZoomTo(float zoom, double contentX, double contentY, double viewX, double viewY)
-    {
-        _pendingZoom = (zoom, contentX, contentY, viewX, viewY);
-        if (Math.Abs(_scroller.ZoomFactor - zoom) < 0.0005f || !_scroller.ChangeView(null, null, zoom, disableAnimation: true))
-            FinishZoom();
-    }
-
-    /// <summary>Scrolls to the pending zoom's point, once the zoom has happened.</summary>
-    private void FinishZoom()
-    {
-        if (_pendingZoom is not { } p) return;
-        _pendingZoom = null;
-        var zoom = _scroller.ZoomFactor;
-        _scroller.ChangeView(Math.Max(0, p.ContentX * zoom - p.ViewX), Math.Max(0, p.ContentY * zoom - p.ViewY), null, disableAnimation: true);
-    }
-
     /// <summary>Zooms by a factor, keeping the point under the pointer where it is.</summary>
     private void ZoomAround(Windows.Foundation.Point pointer, double factor)
     {
         _fitOnResize = false;
-        var zoom = (float)Math.Clamp(TargetZoom * factor, _scroller.MinZoomFactor, _scroller.MaxZoomFactor);
-        var (contentX, contentY) = ContentAt(pointer);
-        ZoomTo(zoom, contentX, contentY, pointer.X, pointer.Y);
+        ZoomTo(TargetZoom * factor, new System.Numerics.Vector2((float)pointer.X, (float)pointer.Y));
+    }
+
+    /// <summary>The last zoom asked for, until it's done, so quick clicks build on each other.</summary>
+    private (int Id, float Zoom)? _zoomAsked;
+
+    /// <summary>A place to scroll to once the zoom asked for is done.</summary>
+    private (int Id, double X, double Y)? _scrollAfterZoom;
+
+    private float TargetZoom => _zoomAsked?.Zoom ?? _scroller.ZoomFactor;
+
+    /// <summary>Zooms in one step, keeping a point of the view (the middle when null) where it is.</summary>
+    private int ZoomTo(double zoom, System.Numerics.Vector2? around)
+    {
+        var clamped = (float)Math.Clamp(zoom, _scroller.MinZoomFactor, _scroller.MaxZoomFactor);
+        _scrollAfterZoom = null;
+        var id = _scroller.ZoomTo(clamped, around, ZoomingScrollView.ZoomAtOnce);
+        _zoomAsked = (id, clamped);
+        return id;
+    }
+
+    /// <summary>Zooms, then puts a point of the content (in unzoomed units) at a place in the view.</summary>
+    private void ZoomTo(float zoom, double contentX, double contentY, double viewX, double viewY)
+    {
+        var id = ZoomTo(zoom, null);
+        var clamped = _zoomAsked!.Value.Zoom;
+        _scrollAfterZoom = (id, Math.Max(0, contentX * clamped - viewX), Math.Max(0, contentY * clamped - viewY));
+    }
+
+    private void ZoomCompleted(int id)
+    {
+        if (_zoomAsked?.Id == id) _zoomAsked = null;
+        if (_scrollAfterZoom is { } scroll && scroll.Id == id)
+        {
+            _scrollAfterZoom = null;
+            _scroller.ScrollTo(scroll.X, scroll.Y, ZoomingScrollView.AtOnce);
+        }
     }
 
     private void UpdateZoomText()
@@ -604,7 +594,7 @@ internal sealed partial class ImageViewerWindow : Window
                 break;
             case Drag.Pan:
                 var now = e.GetCurrentPoint(_scroller).Position;
-                _scroller.ChangeView(_panOffsetX - (now.X - _panStart.X), _panOffsetY - (now.Y - _panStart.Y), null, disableAnimation: true);
+                _scroller.ScrollTo(_panOffsetX - (now.X - _panStart.X), _panOffsetY - (now.Y - _panStart.Y), ZoomingScrollView.AtOnce);
                 break;
         }
         e.Handled = true;
