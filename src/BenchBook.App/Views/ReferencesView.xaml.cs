@@ -396,6 +396,7 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
 
     private void View_DragOver(object sender, DragEventArgs e)
     {
+        DragScroll(e.GetPosition(Gallery));
         if (_draggingIds is not null && e.DataView.Contains(AppServices.ReferencesDragFormat))
         {
             // Tiles from this grid, dropped beside another, rearrange it (#116).
@@ -434,10 +435,74 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
         }
     }
 
-    private void View_DragLeave(object sender, DragEventArgs e) => DropLine.Visibility = Visibility.Collapsed;
+    private void View_DragLeave(object sender, DragEventArgs e)
+    {
+        StopDragScroll();
+        DropLine.Visibility = Visibility.Collapsed;
+    }
+
+    // MARK: Scrolling while dragging (#47)
+
+    /// <summary>Where a drag is over the gallery, kept for the timer that scrolls it.</summary>
+    private Windows.Foundation.Point _dragPoint;
+    private DispatcherTimer? _dragScroll;
+
+    /// <summary>How close to the gallery's top or bottom edge a drag starts scrolling, and the fastest step.</summary>
+    private const double DragScrollEdge = 48, DragScrollFastest = 28;
+
+    /// <summary>
+    /// A drag near the top or bottom of the gallery, or above or below it, scrolls
+    /// it, faster nearer the edge. DragOver only comes when the pointer moves, so a
+    /// timer keeps scrolling while it stays there.
+    /// </summary>
+    private void DragScroll(Windows.Foundation.Point point)
+    {
+        _dragPoint = point;
+        if (DragScrollStep() == 0) { StopDragScroll(); return; }
+        if (_dragScroll is not null) return;
+        _dragScroll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(30) };
+        _dragScroll.Tick += DragScroll_Tick;
+        _dragScroll.Start();
+    }
+
+    /// <summary>How far to scroll each tick for the drag's place: negative up, positive down, 0 not at all.</summary>
+    private double DragScrollStep()
+    {
+        var height = Gallery.ActualHeight;
+        if (height < DragScrollEdge * 3 || _dragPoint.X < 0 || _dragPoint.X > Gallery.ActualWidth) return 0;
+        var depth = _dragPoint.Y < DragScrollEdge ? DragScrollEdge - _dragPoint.Y
+            : _dragPoint.Y > height - DragScrollEdge ? -(_dragPoint.Y - (height - DragScrollEdge))
+            : 0;
+        if (depth == 0) return 0;
+        var speed = Math.Min(Math.Abs(depth) / DragScrollEdge, 1) * DragScrollFastest;
+        return depth > 0 ? -Math.Max(speed, 4) : Math.Max(speed, 4);
+    }
+
+    private void DragScroll_Tick(object? sender, object e)
+    {
+        var step = DragScrollStep();
+        if (step == 0 || Scroller is not { } scroller) { StopDragScroll(); return; }
+        var target = Math.Clamp(scroller.VerticalOffset + step, 0, scroller.ScrollableHeight);
+        if (target == scroller.VerticalOffset) return;
+        scroller.ChangeView(null, target, null, disableAnimation: true);
+        // The tiles move under the pointer, so the drop line follows them.
+        if (_draggingIds is not null && DropLine.Visibility == Visibility.Visible)
+        {
+            UpdateLayout();
+            if (DropPlace(_dragPoint) is { } place) ShowDropLine(place.Bounds, place.After);
+            else DropLine.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void StopDragScroll()
+    {
+        _dragScroll?.Stop();
+        _dragScroll = null;
+    }
 
     private async void View_Drop(object sender, DragEventArgs e)
     {
+        StopDragScroll();
         DropLine.Visibility = Visibility.Collapsed;
         var deferral = e.GetDeferral();
         try
@@ -593,6 +658,7 @@ public sealed partial class ReferencesView : UserControl, IWorkspaceStatus
     private void Gallery_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
         _draggingIds = null;
+        StopDragScroll();
         DropLine.Visibility = Visibility.Collapsed;
     }
 
