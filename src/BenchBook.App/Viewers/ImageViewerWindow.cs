@@ -153,7 +153,12 @@ internal sealed partial class ImageViewerWindow : Window
         _surface.Children.Add(_overlay);
         _overlay.Children.Add(_drawing);
         _scroller.Content = _surface;
-        _scroller.ViewChanged += (_, _) => { UpdateZoomText(); DrawBoxes(); };
+        _scroller.ViewChanged += (_, e) =>
+        {
+            if (!e.IsIntermediate && _pendingZoom is { } p && Math.Abs(_scroller.ZoomFactor - p.Zoom) < 0.0005f) FinishZoom();
+            UpdateZoomText();
+            DrawBoxes();
+        };
         _scroller.SizeChanged += (_, _) => { if (_loaded && _fitOnResize) Fit(); };
 
         _surface.PointerPressed += Surface_PointerPressed;
@@ -414,6 +419,7 @@ internal sealed partial class ImageViewerWindow : Window
     private void Fit()
     {
         if (!_loaded || _scroller.ViewportWidth <= 0) return;
+        _pendingZoom = null;
         var zoom = Math.Min(_scroller.ViewportWidth / (_imageWidth * _layout), _scroller.ViewportHeight / (_imageHeight * _layout));
         // Small images aren't enlarged past actual size.
         _scroller.ChangeView(0, 0, (float)Math.Clamp(Math.Min(zoom, ActualZoom), _scroller.MinZoomFactor, _scroller.MaxZoomFactor), disableAnimation: true);
@@ -423,38 +429,56 @@ internal sealed partial class ImageViewerWindow : Window
     private void ActualSize()
     {
         _fitOnResize = false;
+        _pendingZoom = null;
         _scroller.ChangeView(null, null, Math.Clamp(ActualZoom, _scroller.MinZoomFactor, _scroller.MaxZoomFactor), disableAnimation: true);
     }
 
     private void ZoomBy(double factor)
     {
-        _fitOnResize = false;
-        var zoom = (float)Math.Clamp(_scroller.ZoomFactor * factor, _scroller.MinZoomFactor, _scroller.MaxZoomFactor);
         // Keep the middle of the view where it is.
-        var centreX = (_scroller.HorizontalOffset + _scroller.ViewportWidth / 2) / _scroller.ZoomFactor;
-        var centreY = (_scroller.VerticalOffset + _scroller.ViewportHeight / 2) / _scroller.ZoomFactor;
-        ZoomTo(zoom, centreX, centreY, _scroller.ViewportWidth / 2, _scroller.ViewportHeight / 2);
+        ZoomAround(new Windows.Foundation.Point(_scroller.ViewportWidth / 2, _scroller.ViewportHeight / 2), factor);
     }
+
+    /// <summary>A zoom asked for that hasn't happened yet, and where its content point goes.</summary>
+    private (float Zoom, double ContentX, double ContentY, double ViewX, double ViewY)? _pendingZoom;
+
+    /// <summary>The zoom, counting one that's still on its way, so quick clicks build on each other.</summary>
+    private float TargetZoom => _pendingZoom?.Zoom ?? _scroller.ZoomFactor;
+
+    /// <summary>The content point (unzoomed units) at a place in the view, once any pending zoom is done.</summary>
+    private (double X, double Y) ContentAt(Windows.Foundation.Point view) => _pendingZoom is { } p
+        ? (p.ContentX + (view.X - p.ViewX) / p.Zoom, p.ContentY + (view.Y - p.ViewY) / p.Zoom)
+        : ((_scroller.HorizontalOffset + view.X) / _scroller.ZoomFactor, (_scroller.VerticalOffset + view.Y) / _scroller.ZoomFactor);
 
     /// <summary>
     /// Zooms, then puts a point of the content (in unzoomed units) at a place in the
     /// view. The zoom is applied first: an offset set together with a new zoom is
     /// limited to what the old zoom could scroll to, which lands in the wrong place.
+    /// The scroll waits until the zoom has happened (<see cref="FinishZoom"/>):
+    /// asked for earlier, it keeps the old zoom and cancels the new one.
     /// </summary>
     private void ZoomTo(float zoom, double contentX, double contentY, double viewX, double viewY)
     {
-        _scroller.ChangeView(null, null, zoom, disableAnimation: true);
-        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            _scroller.ChangeView(Math.Max(0, contentX * zoom - viewX), Math.Max(0, contentY * zoom - viewY), null, disableAnimation: true));
+        _pendingZoom = (zoom, contentX, contentY, viewX, viewY);
+        if (Math.Abs(_scroller.ZoomFactor - zoom) < 0.0005f || !_scroller.ChangeView(null, null, zoom, disableAnimation: true))
+            FinishZoom();
+    }
+
+    /// <summary>Scrolls to the pending zoom's point, once the zoom has happened.</summary>
+    private void FinishZoom()
+    {
+        if (_pendingZoom is not { } p) return;
+        _pendingZoom = null;
+        var zoom = _scroller.ZoomFactor;
+        _scroller.ChangeView(Math.Max(0, p.ContentX * zoom - p.ViewX), Math.Max(0, p.ContentY * zoom - p.ViewY), null, disableAnimation: true);
     }
 
     /// <summary>Zooms by a factor, keeping the point under the pointer where it is.</summary>
     private void ZoomAround(Windows.Foundation.Point pointer, double factor)
     {
         _fitOnResize = false;
-        var zoom = (float)Math.Clamp(_scroller.ZoomFactor * factor, _scroller.MinZoomFactor, _scroller.MaxZoomFactor);
-        var contentX = (_scroller.HorizontalOffset + pointer.X) / _scroller.ZoomFactor;
-        var contentY = (_scroller.VerticalOffset + pointer.Y) / _scroller.ZoomFactor;
+        var zoom = (float)Math.Clamp(TargetZoom * factor, _scroller.MinZoomFactor, _scroller.MaxZoomFactor);
+        var (contentX, contentY) = ContentAt(pointer);
         ZoomTo(zoom, contentX, contentY, pointer.X, pointer.Y);
     }
 
